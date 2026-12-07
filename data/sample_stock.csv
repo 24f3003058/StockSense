@@ -1,0 +1,152 @@
+SYNTHETIC DEMO DATA - Stock Summary as on 30-11-2026
+Item Code,Item Description,Category,Closing Stock,Purchase Rate,MRP / Sale Rate,Supplier Name,Lead Time (days)
+SS0001,Cotton Socks Pair - S,Innerwear & Basics,252,64,99.00,Mehta Hosiery Works,3
+SS0002,Cotton Socks Pair - M,,112,Rs 60,99,Mehta Hosiery Works,3
+SS0003,Cotton Socks Pair - L,Innerwear & Basics,55,55.00,99,Mehta Hosiery Works,3
+SS0004,Cotton Socks Pair - XL,Innerwear & Basics,201,58,99,Mehta Hosiery Works,3
+SS0005,Handkerchief 3-Pack - S,Innerwear & Basics,103,77,120.00,Mehta Hosiery Works,3
+SS0006,Handkerchief 3-Pack - M,Innerwear & Basics,0,67,120,Mehta Hosiery Works,3
+SS0007,Handkerchief 3-Pack - L,Innerwear & Basics,92,70,120.00,Mehta Hosiery Works,3
+SS0008,Handkerchief 3-Pack - XL,Innerwear & Basics,109,82,120,Mehta Hosiery Works,3
+SS0009,Men Vest - S,Innerwear & Basics,185,106.00,149,Mehta Hosiery Works,3
+SS0010,Men Vest - M,Innerwear & Basics,94,91,149,Mehta Hosiery Works,3
+SS0011,Men Vest - L,Innerwear & Basics,15,98,149,Mehta Hosiery Works,3
+SS0012,Men Vest - XL,Innerwear & Basics,15,85,149,Mehta Hosiery Works,3
+SS0013,Ladies Brief 3-Pack - S,Innerwear & Basics,8,Rs 205,299,Mehta Hosiery Works,3
+SS0014,Ladies Brief 3-Pack - M,Innerwear & Basics,63,213,299,Mehta Hosiery Works,3
+SS0015,Ladies Brief 3-Pack - L,Innerwear & Basics,2,Rs 181,299,Mehta Hosiery Works,3
+SS0016,Ladies Brief 3-Pack - XL,Innerwear & Basics,712,Rs 166,299,Mehta Hosiery Works,3
+SS0017,Kids Socks Pair - S,Innerwear & Basics,2,52,79,Mehta Hosiery Works,3
+SS0018,Kids Socks Pair - M,Innerwear & Basics,604,54,79.00,Mehta Hosiery Works,3
+SS0019,Kids Socks Pair - L,Innerwear & Basics,367,50,79,Mehta Hosiery Works,3
+SS0020,Kids Socks Pair - XL,Innerwear & Basics,1,48.00,79,Mehta Hosiery Works,3
+SS0021,Hair Band Set - S,Innerwear & Basics,104,35,60,Mehta Hosiery Works,3
+SS0022,Hair Band Set - M,Innerwear & Basics,2,40,Rs 60,Mehta Hosiery Works,3
+SS0023,Hair Band Set - L,Innerwear & Basics,796,,60,Mehta Hosiery Works,3
+SS0024,Hair Band Set - XL,Innerwear & Basics,132,,60,Mehta Hosiery Works,3
+SS0025,Round Neck T-Shirt - Black - S,Apparel,44,278.00,399,Shree Ganesh Textiles,5
+SS0026,Round Neck T-Shirt - Black - M,Apparel,13,287,Rs 399,Shree Ganesh Textiles,5
+SS0027,Round Neck T-Shirt - Black - L,Apparel,36,242,399,Shree Ganesh Textiles,5
+SS0028,Round Neck T-Shirt - Black - XL,Apparel,40,234,399,Shree Ganesh Textiles,5
+SS0029,Round Neck T-Shirt - Black - XXL,Apparel,105,249,399,Shree Ganesh Textiles,
+SS0030,Round Neck T-Shirt - White - S,Apparel,20,280,399,Shree Ganesh Textiles,5
+SS0031,Round Neck T-Shirt - White - M,Apparel,35,255,399.00,Shree Ganesh Textiles,5
+SS0032,Round Neck T-Shirt - White - L,Apparel,35,235.00,399,Shree Ganesh Textiles,5
+SS0033,Round Neck T-Shirt - White - XL,Apparel,4,250.00,399,Shree Ganesh Textiles,5
+SS0034,Round Neck T-Shirt - White - XXL,Apparel,3,267,399,Shree Ganesh Textiles,5
+SS0035,Round Neck T-Shirt - Navy - S,Apparel,1,258,399,Shree Ganesh Textiles,5
+SS0036,Round Neck T-Shirt - Navy - M,Apparel,24,260,Rs 399,Shree Ganesh Textiles,5
+SS0037,Round Neck T-Shirt - Navy - L,Apparel,4,271,399,Shree Ganesh Textiles,5
+SS0038,Round Neck T-Shirt - Navy - XL,Apparel,13,268,399,Shree Ganesh Textiles,5
+SS0039,Round Neck T-Shirt - Navy - XXL,Apparel,19,242,399,Shree Ganesh Textiles,5
+SS0040,Round Neck T-Shirt - Maroon - S,Apparel,111,,Rs 399,Shree Ganesh Textiles,5
+SS0041,Round Neck T-Shirt - Maroon - M,Apparel,26,260,399,Shree Ganesh Textiles,5
+SS0042,Round Neck T-Shirt - Maroon - L,Apparel,219,276.00,Rs 399,Shree Ganesh Textiles,5
+SS0043,Round Neck T-Shirt - Maroon - XL,Apparel,1,281,399.00,Shree Ganesh Textiles,5
+SS0044,Round Neck T-Shirt - Maroon - XXL,Apparel,20,256.00,399,Shree Ganesh Textiles,5
+SS0045,Cotton Kurti - Yellow - M,Apparel,0,,649,Shree Ganesh Textiles,5
+SS0046,Cotton Kurti - Yellow - L,Apparel,0,Rs 390,649,Shree Ganesh Textiles,5
+SS0047,Cotton Kurti - Yellow - XL,Apparel,14,425,649,Shree Ganesh Textiles,
+SS0048,Cotton Kurti - Yellow - XXL,Apparel,50,398,649,Shree Ganesh Textiles,5
+SS0049,Cotton Kurti - Green - M,Apparel,22,458,Rs 649,Shree Ganesh Textiles,5
+SS0050,Cotton Kurti - Green - L,,9,361,649,Shree Ganesh Textiles,5
+SS0051,Cotton Kurti - Green - XL,Apparel,38,390,649.00,Shree Ganesh Textiles,5
+SS0052,Cotton Kurti - Green - XXL,Apparel,13,360,649,Shree Ganesh Textiles,5
+SS0053,Cotton Kurti - Pink - M,Apparel,28,388,649,Shree Ganesh Textiles,5
+SS0054,Cotton Kurti - Pink - L,Apparel,2,437,649,Shree Ganesh Textiles,5
+SS0055,Cotton Kurti - Pink - XL,Apparel,12,368,649,Shree Ganesh Textiles,5
+SS0056,Cotton Kurti - Pink - XXL,Apparel,11,445,649,Shree Ganesh Textiles,5
+SS0057,Cotton Kurti - Blue - M,Apparel,9,403,649,Shree Ganesh Textiles,5
+SS0058,Cotton Kurti - Blue - L,Apparel,16,373,649.00,Shree Ganesh Textiles,5
+SS0059,Cotton Kurti - Blue - XL,Apparel,25,388,649,Shree Ganesh Textiles,5
+SS0060,Cotton Kurti - Blue - XXL,Apparel,9,398.00,649,Shree Ganesh Textiles,5
+SS0061,Leather Wallet - Brown,Gifts,28,304,499,Bharat Gift House,14
+SS0062,Leather Wallet - Black,Gifts,4,324.00,499,Bharat Gift House,14
+SS0063,Leather Wallet - Classic,Gifts,2,317,499,Bharat Gift House,14
+SS0064,Leather Wallet - Premium,Gifts,6,486.00,699,Bharat Gift House,14
+SS0065,Photo Frame 8x10 - Brown,Gifts,4,216,349,Bharat Gift House,14
+SS0066,Photo Frame 8x10 - Black,Gifts,13,196,349,Bharat Gift House,14
+SS0067,Photo Frame 8x10 - Classic,Gifts,6,231,349.00,Bharat Gift House,14
+SS0068,Photo Frame 8x10 - Premium,Gifts,5,350,489,Bharat Gift House,14
+SS0069,Silk Saree Cover - Brown,Home,55,159,249.00,Shree Ganesh Textiles,5
+SS0070,Silk Saree Cover - Black,Home,7,Rs 176,249,Shree Ganesh Textiles,5
+SS0071,Silk Saree Cover - Classic,Home,24,159,249,Shree Ganesh Textiles,5
+SS0072,Silk Saree Cover - Premium,Home,7,217,349,Shree Ganesh Textiles,5
+SS0073,Bedsheet Double - Brown,Home,4,Rs 606,899,Shree Ganesh Textiles,5
+SS0074,Bedsheet Double - Black,Home,6,568,899,Shree Ganesh Textiles,5
+SS0075,Bedsheet Double - Classic,Home,0,644,899.00,Shree Ganesh Textiles,5
+SS0076,Bedsheet Double - Premium,Home,5,714,1259,Shree Ganesh Textiles,5
+SS0077,Formal Belt - Brown,Accessories,0,250,399,Kumar Footwear Co,7
+SS0078,Formal Belt - Black,Accessories,2,242.00,399,Kumar Footwear Co,7
+SS0079,Formal Belt - Classic,Accessories,0,,399,Kumar Footwear Co,7
+SS0080,Formal Belt - Premium,Accessories,0,329,559,Kumar Footwear Co,7
+SS0081,Ladies Clutch - Brown,Accessories,14,394.00,699,Bharat Gift House,14
+SS0082,Ladies Clutch - Black,Accessories,0,,699,Bharat Gift House,
+SS0083,Ladies Clutch - Classic,Accessories,8,459,699.00,Bharat Gift House,14
+SS0084,Ladies Clutch - Premium,Accessories,0,570.00,979,Bharat Gift House,14
+SS0085,Bath Towel - Brown,Home,0,167,299,Shree Ganesh Textiles,5
+SS0086,Bath Towel - Black,Home,6,189.00,299.00,Shree Ganesh Textiles,5
+SS0087,Bath Towel - Classic,Home,0,168,299,Shree Ganesh Textiles,5
+SS0088,Bath Towel - Premium,Home,4,298,419,Shree Ganesh Textiles,5
+SS0089,Rubber Slipper - Size 6,Footwear,38,137,Rs 249,Kumar Footwear Co,7
+SS0090,Rubber Slipper - Size 7,Footwear,22,148,249,Kumar Footwear Co,7
+SS0091,Rubber Slipper - Size 8,Footwear,23,141,249,Kumar Footwear Co,7
+SS0092,Rubber Slipper - Size 9,Footwear,17,166.00,249.00,Kumar Footwear Co,7
+SS0093,Kids Sandal - Size 6,Footwear,21,273.00,449,Kumar Footwear Co,7
+SS0094,Kids Sandal - Size 7,Footwear,7,316,449,Kumar Footwear Co,7
+SS0095,Kids Sandal - Size 8,Footwear,58,303.00,Rs 449,Kumar Footwear Co,7
+SS0096,Kids Sandal - Size 9,Footwear,75,305,449,Kumar Footwear Co,7
+SS0097,LED String Lights 10m,Festive,10,145.00,Rs 299,Raj Festive Traders,10
+SS0098,Clay Diya Set of 12,Festive,33,92,149,Raj Festive Traders,10
+SS0099,Rangoli Colour Pack,Festive,37,47,99,Raj Festive Traders,10
+SS0100,Decorative Toran,Festive,44,235,399,Raj Festive Traders,10
+SS0101,Diwali Gift Hamper Box,Festive,24,455,999,Raj Festive Traders,10
+SS0102,Lantern Kandil,Festive,33,217.00,349,Raj Festive Traders,10
+SS0103,Holi Gulal Pack,Festive,23,72.00,120.00,Raj Festive Traders,10
+SS0104,Water Pichkari,Festive,51,102,199,Raj Festive Traders,10
+SS0105,Holi Herbal Colour Set,Festive,25,137,249,Raj Festive Traders,10
+SS0106,Rakhi Designer,Festive,22,80.00,149,Raj Festive Traders,10
+SS0107,Rakhi Kids Cartoon,Festive,47,48,99,Raj Festive Traders,10
+SS0108,Rakhi Gift Combo,Festive,35,251,499,Raj Festive Traders,10
+SS0109,Silver Coated Pooja Thali,Festive,22,500.00,799,Raj Festive Traders,10
+SS0110,Festive Kurta Set - M,Festive,10,741,1299,Raj Festive Traders,10
+SS0111,Festive Kurta Set - L,Festive,37,717,1299,Raj Festive Traders,10
+SS0112,Holi White Kurta,Festive,54,229,499,Raj Festive Traders,10
+SS0113,Umbrella 3-Fold,Seasonal,37,225,399,Kumar Footwear Co,7
+SS0114,Kids Raincoat,Seasonal,18,Rs 343,549.00,Kumar Footwear Co,7
+SS0115,Rain Poncho,Seasonal,25,210,299,Kumar Footwear Co,7
+SS0116,Waterproof Shoe Cover,Seasonal,27,129.00,199,Kumar Footwear Co,7
+SS0117,Woollen Sweater - M,Seasonal,176,556,899,Shree Ganesh Textiles,5
+SS0118,Woollen Sweater - L,Seasonal,77,524,899.00,Shree Ganesh Textiles,5
+SS0119,Pashmina-Style Shawl,Seasonal,44,703.00,1199.00,Shree Ganesh Textiles,5
+SS0120,Thermal Inner Set - M,Seasonal,2,420,Rs 599,Shree Ganesh Textiles,5
+SS0121,Thermal Inner Set - L,Seasonal,146,350,599,Shree Ganesh Textiles,5
+SS0122,Woollen Cap,Seasonal,3,125,Rs 199,Shree Ganesh Textiles,5
+SS0123,Hand Gloves Woollen,Seasonal,5,102,179,Shree Ganesh Textiles,5
+SS0124,Muffler,Seasonal,87,162,249,Shree Ganesh Textiles,5
+SS0125,Oversized Graphic Tee,Apparel,68,Rs 388,599,Shree Ganesh Textiles,5
+SS0126,Cargo Joggers,Apparel,153,343.00,599.00,Shree Ganesh Textiles,5
+SS0127,Co-ord Set,Apparel,10,406,599,Shree Ganesh Textiles,5
+SS0128,Printed Tote Bag,Apparel,55,355,599,Shree Ganesh Textiles,5
+SS0129,Denim Jacket Classic,Apparel,1,561,799,Shree Ganesh Textiles,5
+SS0130,Bootcut Jeans,Apparel,3,495,799,Shree Ganesh Textiles,5
+SS0131,Printed Leggings,,6,463,799.00,Shree Ganesh Textiles,5
+SS0132,Plain Dupatta,Apparel,10,Rs 556,799,Shree Ganesh Textiles,5
+SS0133,Nehru Jacket,Apparel,45,553,Rs 799,Shree Ganesh Textiles,5
+SS0134,Polo T-Shirt,Apparel,0,554.00,799,Shree Ganesh Textiles,5
+SS0135,Neon Track Pant,Apparel,31,501,699,Bharat Gift House,14
+SS0136,Glitter Party Top,Apparel,33,621,899,Bharat Gift House,14
+SS0137,Fidget Spinner,,68,92,149,Bharat Gift House,14
+SS0138,Selfie Stick,Gifts,63,195,299,Bharat Gift House,14
+SS0139,Printed Mask Pack,Gifts,24,63,99,Bharat Gift House,14
+SS0140,Cricket Fan Jersey,Apparel,20,345,599,Bharat Gift House,14
+SS0141,Velvet Blazer,Apparel,46,1722.00,"Rs 2,499",Bharat Gift House,14
+SS0142,Bluetooth Earphone Basic,Apparel,65,541.00,Rs 799,Bharat Gift House,14
+SS0143,Sequin Clutch,Apparel,54,584,Rs 899,Bharat Gift House,14
+SS0144,Faux Fur Stole,Apparel,26,721,"Rs 1,099",Bharat Gift House,14
+SS0145,LED Shoe Lace,Gifts,44,140,199,Bharat Gift House,14
+SS0146,Christmas Santa Cap,Gifts,58,Rs 106,149.00,Bharat Gift House,14
+SS0147,Retro Sunglasses,Apparel,34,351,499,Bharat Gift House,14
+SS0148,Embroidered Jutti,Apparel,67,566.00,999.00,Bharat Gift House,14
+SS0149,Neon Crocs Style Clog,Apparel,38,466,799,Bharat Gift House,14
+SS0150,Wool Blend Poncho,Apparel,34,Rs 793,1299,Bharat Gift House,14
