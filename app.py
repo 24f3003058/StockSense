@@ -9,7 +9,14 @@ import logging
 
 import streamlit as st
 
-from ui import dashboard_view, data_view, pipeline_view, products_view, settings_view
+from ui import (
+    dashboard_view,
+    data_view,
+    pipeline_view,
+    products_view,
+    purchase_view,
+    settings_view,
+)
 from ui.common import ASSETS, apply_theme, ensure_result, sidebar_status
 
 logging.basicConfig(level=logging.INFO)
@@ -25,6 +32,8 @@ pages = {
                          icon=":material/space_dashboard:", default=True),
     "products": st.Page(products_view.render, title="Products", icon=":material/inventory_2:",
                         url_path="products"),
+    "purchase": st.Page(purchase_view.render, title="Purchase plan",
+                        icon=":material/shopping_cart:", url_path="purchase"),
     "data": st.Page(data_view.render, title="Data", icon=":material/upload_file:",
                     url_path="data"),
     "pipeline": st.Page(pipeline_view.render, title="Pipeline", icon=":material/account_tree:",

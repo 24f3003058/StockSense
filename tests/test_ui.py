@@ -111,3 +111,19 @@ def test_product_detail_without_stock_list() -> None:
     metrics = {m.label: m.value for m in at.metric}
     assert metrics["In stock"] == "Unknown" and metrics["Stock-out risk"] == "Unknown"
     assert metrics["Keep at least"].endswith("units")
+
+
+def test_purchase_plan_screen() -> None:
+    at = _page("purchase_view").run()
+    _clean(at)
+    metrics = {m.label: m.value for m in at.metric}
+    assert {"Spend", "Profit protected", "Whole orders by risk"} <= set(metrics)
+    at.number_input[0].set_value(0).run()
+    _clean(at)
+    assert any("too small" in i.value for i in at.info)
+
+
+def test_purchase_plan_needs_stock_list() -> None:
+    at = _sales_only_page("purchase_view").run()
+    _clean(at)
+    assert any("needs a stock list" in i.value for i in at.info)

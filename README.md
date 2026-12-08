@@ -53,6 +53,7 @@ to individual products, and the Excel export carries the whole plan for review.
 |---|---|
 | **Dashboard** | KPI cards, stock value by health, action plan, "do these first", ABC×XYZ grid, measured forecast accuracy, Excel/CSV download |
 | **Products** | filter by health, action, ABC, category or name; per-product detail with the decision, its reason, weekly sales and forecast, and the maths behind it |
+| **Purchase plan** | enter the cash you have; get the orders (including part quantities) that protect the most profit, compared with buying whole orders by risk; purchase-order draft as CSV |
 | **Data** | upload files; see what cleaning changed; correct the automatic column matching |
 | **Pipeline** | 8-stage tracker with status, time, rows in/out and notes; run history |
 | **Assumptions** | every setting in one place; the key ones are editable and re-run everything |
@@ -61,9 +62,13 @@ to individual products, and the Excel export carries the whole plan for review.
 |---|---|
 | ![Products](docs/screenshots/products.png) | ![Pipeline](docs/screenshots/pipeline.png) |
 
-| Assumptions | Real public data, sales only (UCI Online Retail II) |
+| Purchase plan (budget optimizer) | Assumptions |
 |---|---|
-| ![Assumptions](docs/screenshots/assumptions.png) | ![Sales-only dashboard](docs/screenshots/dashboard_sales_only_uci.png) |
+| ![Purchase plan](docs/screenshots/purchase_plan.png) | ![Assumptions](docs/screenshots/assumptions.png) |
+
+| Real public data, sales only (UCI Online Retail II) | Data page after uploading it |
+|---|---|
+| ![Sales-only dashboard](docs/screenshots/dashboard_sales_only_uci.png) | ![Data page](docs/screenshots/data_uci_upload.png) |
 
 ## 4. Working methodology and architecture
 
@@ -79,7 +84,9 @@ flowchart LR
         K --> D[7 Decide<br/>ordered rules + seasonality]
         D --> R[8 Report<br/>rupee KPIs, health score]
     end
-    R --> UI[Streamlit UI<br/>dashboard, products, data, pipeline]
+    R --> O[Purchase optimizer<br/>knapsack within a budget]
+    O --> UI
+    R --> UI[Streamlit UI<br/>dashboard, products, purchase plan, data, pipeline]
     R --> X[Excel / CSV action plan<br/>formula-injection safe]
     R --> H[(SQLite run history)]
 ```
@@ -191,6 +198,23 @@ discount)^−2, so 20 % off sells about 1.56× faster. Discount steps are 10–5
   share of recent revenue from items with < 50 % stock-out risk).
 * Each impact carries its type, and unlike figures are never added together.
 
+### 5.8 Purchase optimizer (budget-limited reorders)
+When the owner cannot afford every reorder, `core/optimizer.py` chooses, for each Reorder
+item, an order of **0, 25, 50, 75 or 100 %** of the suggested quantity:
+
+```
+maximise   Σ value_i(q_i)      subject to   Σ q_i · unit cost_i ≤ budget
+value_i(q) = (ES(stock) − ES(stock + q)) × (price − cost)       ES = expected units short
+```
+* ES uses the same Poisson / negative-binomial demand model as the stock-out risk, over
+  lead time + 30 days.
+* Value has diminishing returns, so part orders are often the best use of scarce cash.
+* It is a multiple-choice knapsack, **solved exactly by dynamic programming** on a rupee
+  grid. Costs are rounded up, so the budget is never exceeded.
+* Tests compare it with brute-force enumeration on 25 random small cases.
+* The app also shows a hand-made baseline on the same budget: buy whole orders by sales
+  at risk until the money runs out.
+
 ## 6. Measured results (not claimed)
 
 | Data | Rows | Products | Pipeline time | Forecast WAPE, holdout (model vs naive) | 80 % range coverage |
@@ -204,6 +228,15 @@ What these show:
 * The demo plan: 30 Reorder, 89 Hold, 3 Discount, 5 Bundle, 16 Liquidate, 7 Stop buying.
   Cash stuck in dead stock is Rs 3,55,463 and sales at risk are Rs 3,47,442.
 * These are synthetic figures. No savings figure is claimed for any real shop.
+* Purchase optimizer on the demo (expected gross profit protected, same model for both
+  plans):
+
+  | Budget | Optimizer | Whole orders by risk |
+  |---|---|---|
+  | Rs 50,000 | Rs 35,000 | Rs 17,378 |
+  | Rs 1,45,000 (half the full plan) | Rs 82,184 (69 % of the full plan's Rs 1,19,651) | Rs 65,901 |
+
+  These figures come from the model, not from observed sales.
 
 The UCI run found two real problems, now fixed and covered by tests:
 * `StockCode` was not recognised as the item code.
@@ -220,7 +253,7 @@ The UCI run found two real problems, now fixed and covered by tests:
 * **SQLite + SQLAlchemy Core:** run history
 * **openpyxl:** Excel export
 * **Streamlit:** UI (top navigation, forms, AppTest UI tests)
-* **pytest:** 205 tests
+* **pytest:** 236 tests
 
 ## 8. Assumptions and limitations
 **Assumptions (all shown and editable in the app):**
@@ -239,14 +272,16 @@ The UCI run found two real problems, now fixed and covered by tests:
   Rs.
 * Non-product lines such as "POSTAGE" are not filtered out automatically.
 * Run history on the free cloud deployment is temporary and resets when the app restarts.
-* **Not built yet** (planned): budget-limited purchase optimizer, Monte-Carlo clearance
-  planner, what-if simulator, supplier PO and WhatsApp drafts, a "would it have worked?"
+* The purchase optimizer only re-sizes the suggested reorders. It does not consider supplier
+  minimum orders or quantity discounts.
+* **Not built yet** (planned): Monte-Carlo clearance planner, what-if simulator, supplier PO and WhatsApp drafts, a "would it have worked?"
   backtest, photo-to-data and an assistant. The app does not claim any of these.
 
 ## 9. Comparison with existing tools (stated carefully)
 | | Billing-first apps (common Indian GST billing software) | Enterprise planning suites | n8n / Zapier-style automations | StockSense |
 |---|---|---|---|---|
 | Main job | invoices, GST, stock ledger | demand and supply planning for large firms | moving data between apps | decide what to reorder or clear, with reasons |
+| Spending a limited budget | no | yes, in larger suites | no | exact optimizer over part orders |
 | Stock reports | yes, usually lists and ageing | yes | only if you build them | classes, risk and rupee impact per product |
 | Forecasting | usually none or basic | advanced | none built in | per-item model choice with *measured* holdout accuracy |
 | Explains each decision | no | partly | no | yes, rule and numbers for every product |
@@ -288,7 +323,7 @@ streamlit run app.py            # opens with the synthetic demo shop loaded
 
 ## 13. Run tests
 ```bash
-python -m pytest                # 205 tests
+python -m pytest                # 236 tests
 ```
 The tests cover:
 * column mapping
@@ -300,6 +335,8 @@ The tests cover:
 * seasonality
 * every action rule
 * sales-only mode
+* the purchase optimizer: dynamic programming vs brute force, budget never exceeded,
+  never worse than the greedy baseline
 * the pipeline runner and cache
 * export sanitising
 * headless UI tests of every screen
