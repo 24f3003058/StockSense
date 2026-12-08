@@ -26,12 +26,21 @@ def _sales(rows: list[tuple[str, str, float]], price: float = 100.0) -> pd.DataF
 
 def _products(skus: list[str], stock: list[float] | None = None) -> pd.DataFrame:
     stock = stock or [0.0] * len(skus)
-    return pd.DataFrame({
-        "sku": skus, "product_name": skus, "category": "C", "supplier": "S",
-        "unit_price": 100.0, "unit_cost": 60.0, "stock_on_hand": stock,
-        "lead_time_days": 7.0, "price_estimated": False, "cost_estimated": False,
-        "stock_known": True,
-    })
+    return pd.DataFrame(
+        {
+            "sku": skus,
+            "product_name": skus,
+            "category": "C",
+            "supplier": "S",
+            "unit_price": 100.0,
+            "unit_cost": 60.0,
+            "stock_on_hand": stock,
+            "lead_time_days": 7.0,
+            "price_estimated": False,
+            "cost_estimated": False,
+            "stock_known": True,
+        }
+    )
 
 
 def test_weekly_buckets_end_on_as_of() -> None:
@@ -49,8 +58,14 @@ def test_weekly_series_reindexes_unsold_items() -> None:
 
 def test_new_item_speed_uses_its_own_age() -> None:
     # First sale 4 days before as_of -> 5-day window, 10 units -> 2 per day.
-    s = _sales([("2026-11-26", "N", 4), ("2026-11-30", "N", 6), ("2026-01-01", "O", 1),
-                ("2026-11-30", "O", 1)])
+    s = _sales(
+        [
+            ("2026-11-26", "N", 4),
+            ("2026-11-30", "N", 6),
+            ("2026-01-01", "O", 1),
+            ("2026-11-30", "O", 1),
+        ]
+    )
     f = compute_features(s, _products(["N", "O"])).set_index("sku")
     assert f.loc["N", "window_days"] == 5
     assert f.loc["N", "avg_daily_demand"] == pytest.approx(2.0)
@@ -85,10 +100,16 @@ def test_days_since_last_sale_and_as_of() -> None:
     assert f.loc["B", "days_since_last_sale"] == 0
 
 
-@pytest.mark.parametrize("adi,cv2,pattern", [
-    (1.0, 0.2, "smooth"), (1.0, 0.8, "erratic"), (2.0, 0.2, "intermittent"),
-    (2.0, 0.8, "lumpy"), (np.inf, 0.0, "none"),
-])
+@pytest.mark.parametrize(
+    "adi,cv2,pattern",
+    [
+        (1.0, 0.2, "smooth"),
+        (1.0, 0.8, "erratic"),
+        (2.0, 0.2, "intermittent"),
+        (2.0, 0.8, "lumpy"),
+        (np.inf, 0.0, "none"),
+    ],
+)
 def test_demand_pattern(adi: float, cv2: float, pattern: str) -> None:
     assert demand_pattern(adi, cv2) == pattern
 
@@ -103,11 +124,14 @@ def test_intermittent_item_detected() -> None:
 def test_features_fast_on_large_input() -> None:
     rng = np.random.default_rng(0)
     n, skus = 60_000, [f"S{i:04d}" for i in range(1_000)]
-    s = pd.DataFrame({
-        "date": AS_OF - pd.to_timedelta(rng.integers(0, 365, n), unit="D"),
-        "sku": rng.choice(skus, n), "qty": rng.integers(1, 5, n).astype(float),
-        "unit_price": 100.0,
-    })
+    s = pd.DataFrame(
+        {
+            "date": AS_OF - pd.to_timedelta(rng.integers(0, 365, n), unit="D"),
+            "sku": rng.choice(skus, n),
+            "qty": rng.integers(1, 5, n).astype(float),
+            "unit_price": 100.0,
+        }
+    )
     t = time.perf_counter()
     f = compute_features(s, _products(skus))
     assert len(f) == 1_000
@@ -116,10 +140,15 @@ def test_features_fast_on_large_input() -> None:
 
 @pytest.fixture(scope="module")
 def sample_features() -> pd.DataFrame:
-    s = clean_sales(read_table((DATA / "sample_sales.csv").read_bytes(), "s.csv").frame,
-                    today=pd.Timestamp("2026-12-01")).data
-    k = clean_stock(read_table((DATA / "sample_stock.csv").read_bytes(), "k.csv",
-                               known_words=HEADER_HINT_WORDS).frame).data
+    s = clean_sales(
+        read_table((DATA / "sample_sales.csv").read_bytes(), "s.csv").frame,
+        today=pd.Timestamp("2026-12-01"),
+    ).data
+    k = clean_stock(
+        read_table(
+            (DATA / "sample_stock.csv").read_bytes(), "k.csv", known_words=HEADER_HINT_WORDS
+        ).frame
+    ).data
     prod, _ = build_products(s, k)
     return compute_features(s, prod)
 

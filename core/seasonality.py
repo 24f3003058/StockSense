@@ -49,8 +49,20 @@ FESTIVALS: dict[str, tuple[str, ...]] = {
     "Diwali": ("2025-10-20", "2026-11-08", "2027-10-29", "2028-10-17"),
 }
 
-_WEATHER = {6: "Monsoon", 7: "Monsoon", 8: "Monsoon", 9: "Monsoon", 11: "Winter", 12: "Winter",
-            1: "Winter", 2: "Winter", 3: "Summer", 4: "Summer", 5: "Summer", 10: "Autumn"}
+_WEATHER = {
+    6: "Monsoon",
+    7: "Monsoon",
+    8: "Monsoon",
+    9: "Monsoon",
+    11: "Winter",
+    12: "Winter",
+    1: "Winter",
+    2: "Winter",
+    3: "Summer",
+    4: "Summer",
+    5: "Summer",
+    10: "Autumn",
+}
 
 
 @dataclass(frozen=True)
@@ -78,11 +90,12 @@ def _next_festival(name: str, after: pd.Timestamp) -> pd.Timestamp | None:
     return None
 
 
-def _match_festival(units: np.ndarray, week_ends: list[pd.Timestamp], i: int,
-                    cfg: SeasonConfig) -> tuple[str, pd.Timestamp] | None:
+def _match_festival(
+    units: np.ndarray, week_ends: list[pd.Timestamp], i: int, cfg: SeasonConfig
+) -> tuple[str, pd.Timestamp] | None:
     """Festival whose date sits just after the sharp best week of the peak window."""
     k = cfg.peak_weeks
-    win = units[i:i + k]
+    win = units[i : i + k]
     if win.sum() <= 0 or np.sort(win)[-3:].sum() / win.sum() < cfg.sharp_share:
         return None
     best_end = week_ends[i + int(np.argmax(win))]
@@ -94,13 +107,23 @@ def _match_festival(units: np.ndarray, week_ends: list[pd.Timestamp], i: int,
 
 
 def _empty(reason: str) -> dict:
-    return {"seasonal": False, "season_name": "", "peak_start": pd.NaT, "peak_end": pd.NaT,
-            "peak_share": np.nan, "peak_units": 0.0, "next_season_start": pd.NaT,
-            "days_to_next_season": np.nan, "season_status": "none", "season_reason": reason}
+    return {
+        "seasonal": False,
+        "season_name": "",
+        "peak_start": pd.NaT,
+        "peak_end": pd.NaT,
+        "peak_share": np.nan,
+        "peak_units": 0.0,
+        "next_season_start": pd.NaT,
+        "days_to_next_season": np.nan,
+        "season_status": "none",
+        "season_reason": reason,
+    }
 
 
-def _season_one(units: np.ndarray, week_ends: list[pd.Timestamp], as_of: pd.Timestamp,
-                cfg: SeasonConfig) -> dict:
+def _season_one(
+    units: np.ndarray, week_ends: list[pd.Timestamp], as_of: pd.Timestamp, cfg: SeasonConfig
+) -> dict:
     total = float(units.sum())
     n, k = len(units), cfg.peak_weeks
     if n < 2 * k or total < cfg.min_units:
@@ -125,19 +148,23 @@ def _season_one(units: np.ndarray, week_ends: list[pd.Timestamp], as_of: pd.Time
         return reject(f"Sales are spread through the year (best {k} weeks = {share:.0%}).")
     if n - first_week < cfg.min_weeks and fest is None:
         return reject("Item is too new to tell a season from a trend.")
-    before, after = units[first_week:i], units[i + k:]
+    before, after = units[first_week:i], units[i + k :]
     at_start = len(before) < 2
     at_end = len(after) < 2
     if fest is None and at_start and not returning:
-        return reject("Sales were concentrated at the start of the file and have not come "
-                      "back, which looks like a fad rather than a season.")
+        return reject(
+            "Sales were concentrated at the start of the file and have not come "
+            "back, which looks like a fad rather than a season."
+        )
     if fest is None and at_end:
-        return reject("Sales are highest right now; that is a rising trend until a full "
-                      "season has been seen.")
+        return reject(
+            "Sales are highest right now; that is a rising trend until a full season has been seen."
+        )
     sides = [x.mean() for x in (before, after) if len(x) >= 2]
     if sides and max(sides) > cfg.off_peak_ratio * peak_rate:
-        return reject("Sales did not rise and fall around the peak, so it is not treated "
-                      "as seasonal.")
+        return reject(
+            "Sales did not rise and fall around the peak, so it is not treated as seasonal."
+        )
 
     if fest is not None:
         name, fest_day = fest
@@ -156,10 +183,18 @@ def _season_one(units: np.ndarray, week_ends: list[pd.Timestamp], as_of: pd.Time
         status = "pre_season"
     else:
         status = "off_season"
-    return {**base, "seasonal": True, "season_name": name, "next_season_start": next_start,
-            "days_to_next_season": float(days_next), "season_status": status,
-            "season_reason": (f"{name} item: {share:.0%} of the year's units sold in {k} weeks "
-                              f"({ps:%d %b} to {pe:%d %b %Y}).")}
+    return {
+        **base,
+        "seasonal": True,
+        "season_name": name,
+        "next_season_start": next_start,
+        "days_to_next_season": float(days_next),
+        "season_status": status,
+        "season_reason": (
+            f"{name} item: {share:.0%} of the year's units sold in {k} weeks "
+            f"({ps:%d %b} to {pe:%d %b %Y})."
+        ),
+    }
 
 
 def _off_peak_rate(units: np.ndarray, row: dict, week_ends: list[pd.Timestamp]) -> float:
@@ -172,8 +207,9 @@ def _off_peak_rate(units: np.ndarray, row: dict, week_ends: list[pd.Timestamp]) 
     return float(units[mask].sum() / (7 * mask.sum())) if mask.any() else np.nan
 
 
-def detect_seasonality(weekly: pd.DataFrame, as_of: pd.Timestamp,
-                       cfg: SeasonConfig | None = None) -> pd.DataFrame:
+def detect_seasonality(
+    weekly: pd.DataFrame, as_of: pd.Timestamp, cfg: SeasonConfig | None = None
+) -> pd.DataFrame:
     """Seasonality and trend per item from a wide weekly-units frame (oldest week first).
 
     Args:
@@ -192,16 +228,16 @@ def detect_seasonality(weekly: pd.DataFrame, as_of: pd.Timestamp,
         if units.sum() > 0:
             row = _season_one(units, week_ends, as_of, cfg)
             nz = np.flatnonzero(units)
-            hist = units[int(nz[0]):]
+            hist = units[int(nz[0]) :]
         else:
             row = _empty("No sales in the last year.")
             hist = units[:0]
         t = cfg.trend_weeks
-        if len(hist) >= 2 * t and hist[-2 * t:-t].sum() >= cfg.trend_min_units:
-            row["trend_ratio"] = float(hist[-t:].mean() / hist[-2 * t:-t].mean())
+        if len(hist) >= 2 * t and hist[-2 * t : -t].sum() >= cfg.trend_min_units:
+            row["trend_ratio"] = float(hist[-t:].mean() / hist[-2 * t : -t].mean())
         else:
             row["trend_ratio"] = np.nan
-        row["recent_daily_rate"] = float(units[-cfg.recent_weeks:].sum() / (7 * cfg.recent_weeks))
+        row["recent_daily_rate"] = float(units[-cfg.recent_weeks :].sum() / (7 * cfg.recent_weeks))
         row["off_peak_daily_rate"] = _off_peak_rate(units, row, week_ends)
         rows[sku] = row
     out = pd.DataFrame.from_dict(rows, orient="index")

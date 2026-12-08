@@ -27,21 +27,37 @@ TODAY = pd.Timestamp("2026-12-01")
 
 # --------------------------------------------------------------- mapping ----
 
-@pytest.mark.parametrize("header,field", [
-    ("Qty", "qty"), ("Quantity", "qty"), ("Units", "qty"), ("Qty Sold (Pcs)", "qty"),
-    ("UNITS_SOLD", "qty"), ("Bill Date", "date"), ("Invoice Date", "date"),
-    ("Item Code", "sku"), ("SKU", "sku"), ("Barcode", "sku"),
-    ("Item Name", "product_name"), ("Particulars", "product_name"),
-    ("MRP", "unit_price"), ("Selling Price (₹)", "unit_price"),
-    ("Purchase Rate", "unit_cost"), ("Closing Stock", "stock_on_hand"),
-    ("Supplier Name", "supplier"), ("Lead Time (days)", "lead_time_days"),
-])
+
+@pytest.mark.parametrize(
+    "header,field",
+    [
+        ("Qty", "qty"),
+        ("Quantity", "qty"),
+        ("Units", "qty"),
+        ("Qty Sold (Pcs)", "qty"),
+        ("UNITS_SOLD", "qty"),
+        ("Bill Date", "date"),
+        ("Invoice Date", "date"),
+        ("Item Code", "sku"),
+        ("SKU", "sku"),
+        ("Barcode", "sku"),
+        ("Item Name", "product_name"),
+        ("Particulars", "product_name"),
+        ("MRP", "unit_price"),
+        ("Selling Price (₹)", "unit_price"),
+        ("Purchase Rate", "unit_cost"),
+        ("Closing Stock", "stock_on_hand"),
+        ("Supplier Name", "supplier"),
+        ("Lead Time (days)", "lead_time_days"),
+    ],
+)
 def test_synonyms_map_to_fields(header: str, field: str) -> None:
     assert map_columns([header]).mapping == {header: field}
 
 
-@pytest.mark.parametrize("header,field", [("Quantiy", "qty"), ("Prodct Name", "product_name"),
-                                          ("Supplir", "supplier")])
+@pytest.mark.parametrize(
+    "header,field", [("Quantiy", "qty"), ("Prodct Name", "product_name"), ("Supplir", "supplier")]
+)
 def test_typos_map_fuzzily(header: str, field: str) -> None:
     cm = map_columns([header])
     assert cm.mapping.get(header) == field
@@ -62,8 +78,18 @@ def test_stock_and_sold_qty_are_not_confused() -> None:
 
 def test_uci_online_retail_headers() -> None:
     """Headers of the public UCI Online Retail II export: StockCode is the item code."""
-    cm = map_columns(["Invoice", "StockCode", "Description", "Quantity", "InvoiceDate",
-                      "Price", "Customer ID", "Country"])
+    cm = map_columns(
+        [
+            "Invoice",
+            "StockCode",
+            "Description",
+            "Quantity",
+            "InvoiceDate",
+            "Price",
+            "Customer ID",
+            "Country",
+        ]
+    )
     assert cm.mapping["StockCode"] == "sku"
     assert cm.mapping["Description"] == "product_name"
     assert cm.mapping["InvoiceDate"] == "date"
@@ -86,6 +112,7 @@ def test_normalise_header() -> None:
 
 # --------------------------------------------------------------- parsing ----
 
+
 def test_parse_numbers_indian_formats() -> None:
     s = pd.Series(["₹1,25,000.50", "Rs. 450/-", "(5)", "12 pcs", "", "abc", "INR 99"])
     out = parse_numbers(s)
@@ -98,8 +125,19 @@ def test_parse_numbers_indian_formats() -> None:
 
 
 def test_parse_dates_dayfirst_and_variants() -> None:
-    s = pd.Series(["05-11-2026", "2026-11-05", "05/11/2026", "5 Nov 2026", "05.11.26",
-                   "46331", "2026-11-05T10:30:00", "05-11-2026 14:05", pd.Timestamp("2026-11-05")])
+    s = pd.Series(
+        [
+            "05-11-2026",
+            "2026-11-05",
+            "05/11/2026",
+            "5 Nov 2026",
+            "05.11.26",
+            "46331",
+            "2026-11-05T10:30:00",
+            "05-11-2026 14:05",
+            pd.Timestamp("2026-11-05"),
+        ]
+    )
     out = parse_dates(s, dayfirst=True)
     assert (out == pd.Timestamp("2026-11-05")).all(), out.tolist()
 
@@ -116,6 +154,7 @@ def test_parse_dates_monthfirst_option() -> None:
 
 # ---------------------------------------------------------- clean_sales ----
 
+
 def test_clean_sales_reports_every_change(messy_sales: pd.DataFrame) -> None:
     res = clean_sales(messy_sales, today=TODAY)
     r = res.report
@@ -131,15 +170,23 @@ def test_clean_sales_reports_every_change(messy_sales: pd.DataFrame) -> None:
 
 
 def test_price_filled_from_item_median() -> None:
-    raw = pd.DataFrame({"Date": ["01-11-2026", "02-11-2026", "03-11-2026"],
-                        "SKU": ["A", "A", "A"], "Qty": ["1", "1", "1"], "Rate": ["100", "", "120"]})
+    raw = pd.DataFrame(
+        {
+            "Date": ["01-11-2026", "02-11-2026", "03-11-2026"],
+            "SKU": ["A", "A", "A"],
+            "Qty": ["1", "1", "1"],
+            "Rate": ["100", "", "120"],
+        }
+    )
     res = clean_sales(raw, today=TODAY)
     assert res.data["unit_price"].iloc[1] == 110
     assert res.report.issues["prices_filled"] == 1
 
 
 def test_price_derived_from_amount() -> None:
-    raw = pd.DataFrame({"Date": ["01-11-2026"], "SKU": ["A"], "Qty": ["4"], "Net Amount": ["1,000"]})
+    raw = pd.DataFrame(
+        {"Date": ["01-11-2026"], "SKU": ["A"], "Qty": ["4"], "Net Amount": ["1,000"]}
+    )
     assert clean_sales(raw, today=TODAY).data["unit_price"].iloc[0] == 250
 
 
@@ -191,9 +238,14 @@ def test_large_file_is_fast() -> None:
     rng = np.random.default_rng(0)
     n = 60_000
     dates = pd.date_range("2025-12-01", "2026-11-30").strftime("%d-%m-%Y")
-    raw = pd.DataFrame({"Bill Date": rng.choice(dates, n), "Item Code": rng.choice(
-        [f"S{i}" for i in range(400)], n), "Qty": rng.integers(1, 9, n).astype(str),
-        "Rate": rng.integers(50, 900, n).astype(str)})
+    raw = pd.DataFrame(
+        {
+            "Bill Date": rng.choice(dates, n),
+            "Item Code": rng.choice([f"S{i}" for i in range(400)], n),
+            "Qty": rng.integers(1, 9, n).astype(str),
+            "Rate": rng.integers(50, 900, n).astype(str),
+        }
+    )
     t = time.perf_counter()
     res = clean_sales(read_table(to_csv_bytes(raw), "big.csv").frame, today=TODAY)
     elapsed = time.perf_counter() - t
@@ -203,9 +255,11 @@ def test_large_file_is_fast() -> None:
 
 # ---------------------------------------------------------- clean_stock ----
 
+
 def test_clean_stock_rules() -> None:
-    raw = pd.DataFrame({"Item Code": ["A", "B", "B", "C", ""],
-                        "Closing Stock": ["10", "-3", "5", "", "4"]})
+    raw = pd.DataFrame(
+        {"Item Code": ["A", "B", "B", "C", ""], "Closing Stock": ["10", "-3", "5", "", "4"]}
+    )
     res = clean_stock(raw)
     stock = res.data.set_index("sku")["stock_on_hand"]
     assert stock["B"] == 5  # last duplicate kept
@@ -223,16 +277,31 @@ def test_negative_stock_clipped() -> None:
 
 # ------------------------------------------------------- build_products ----
 
+
 def test_build_products_fills_and_flags() -> None:
-    sales = pd.DataFrame({"date": pd.to_datetime(["2026-11-01"] * 3), "sku": ["A", "B", "C"],
-                          "qty": [1.0, 1.0, 1.0], "unit_price": [100.0, 200.0, np.nan]})
-    stock = pd.DataFrame({"sku": ["A", "B", "D"], "stock_on_hand": [5.0, 0.0, 9.0],
-                          "unit_cost": [60.0, np.nan, 10.0], "category": ["X", "X", "Y"],
-                          "lead_time_days": [3.0, np.nan, np.nan]})
+    sales = pd.DataFrame(
+        {
+            "date": pd.to_datetime(["2026-11-01"] * 3),
+            "sku": ["A", "B", "C"],
+            "qty": [1.0, 1.0, 1.0],
+            "unit_price": [100.0, 200.0, np.nan],
+        }
+    )
+    stock = pd.DataFrame(
+        {
+            "sku": ["A", "B", "D"],
+            "stock_on_hand": [5.0, 0.0, 9.0],
+            "unit_cost": [60.0, np.nan, 10.0],
+            "category": ["X", "X", "Y"],
+            "lead_time_days": [3.0, np.nan, np.nan],
+        }
+    )
     prod, warnings = build_products(sales, stock, Assumptions(default_lead_time_days=9))
     p = prod.set_index("sku")
     assert set(p.index) == {"A", "B", "C", "D"}
-    assert p.loc["B", "cost_estimated"] and p.loc["B", "unit_cost"] == pytest.approx(120)  # 60% ratio of A
+    assert p.loc["B", "cost_estimated"] and p.loc["B", "unit_cost"] == pytest.approx(
+        120
+    )  # 60% ratio of A
     assert not p.loc["A", "cost_estimated"]
     assert p.loc["C", "stock_on_hand"] == 0 and p.loc["C", "price_estimated"]
     assert p.loc["B", "lead_time_days"] == 9 and p.loc["A", "lead_time_days"] == 3
@@ -242,8 +311,9 @@ def test_build_products_fills_and_flags() -> None:
 
 
 def test_build_products_without_stock_warns() -> None:
-    sales = pd.DataFrame({"date": pd.to_datetime(["2026-11-01"]), "sku": ["A"], "qty": [1.0],
-                          "unit_price": [100.0]})
+    sales = pd.DataFrame(
+        {"date": pd.to_datetime(["2026-11-01"]), "sku": ["A"], "qty": [1.0], "unit_price": [100.0]}
+    )
     prod, warnings = build_products(sales, None)
     assert prod["unit_cost"].iloc[0] == pytest.approx(70)  # default cost ratio
     assert not prod["stock_known"].iloc[0]
@@ -252,12 +322,16 @@ def test_build_products_without_stock_warns() -> None:
 
 # ------------------------------------------------------------ demo data ----
 
+
 def test_sample_data_is_small_and_cleans() -> None:
     sales_path, stock_path = DATA / "sample_sales.csv", DATA / "sample_stock.csv"
     assert sales_path.stat().st_size + stock_path.stat().st_size < 1_000_000
     from core.cleaning import HEADER_HINT_WORDS
+
     s = clean_sales(read_table(sales_path.read_bytes(), "s.csv").frame, today=TODAY)
-    k = clean_stock(read_table(stock_path.read_bytes(), "k.csv", known_words=HEADER_HINT_WORDS).frame)
+    k = clean_stock(
+        read_table(stock_path.read_bytes(), "k.csv", known_words=HEADER_HINT_WORDS).frame
+    )
     prod, _ = build_products(s.data, k.data)
     assert len(prod) == 150
     assert s.report.rows_out > 15_000
@@ -266,6 +340,7 @@ def test_sample_data_is_small_and_cleans() -> None:
 
 def test_generator_is_deterministic() -> None:
     from data.generate_sample import generate
+
     a, sa = generate(7)
     b, sb = generate(7)
     pd.testing.assert_frame_equal(a, b)

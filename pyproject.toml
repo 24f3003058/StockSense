@@ -1,0 +1,27 @@
+[project]
+name = "stocksense"
+version = "1.0.0"
+description = "Cash-recovery autopilot for small retailers: explainable reorder and clearance decisions from a sales export."
+readme = "README.md"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = [".venv", "pw"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes, warnings, import order, bugbear, pyupgrade, bandit (security)
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = [
+    "B905",  # zip(strict=...): inputs are equal-length columns of one frame
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S311"]  # pytest uses assert; tests use seeded random data
+
+[tool.coverage.run]
+source = ["core", "ui"]
+
+[tool.coverage.report]
+skip_empty = true

@@ -40,8 +40,7 @@ def _check_extension(name: str, allowed: tuple[str, ...]) -> str:
     ext = Path(name).suffix.lower()
     if ext not in allowed:
         raise IngestError(
-            f"'{name}' is not a supported file type. Please upload one of: "
-            + ", ".join(allowed)
+            f"'{name}' is not a supported file type. Please upload one of: " + ", ".join(allowed)
         )
     return ext
 
@@ -76,11 +75,15 @@ def _read_csv_text(text: str, ext: str) -> pd.DataFrame:
 
 def _read_xlsx(data: bytes) -> pd.DataFrame:
     if not data.startswith(XLSX_MAGIC):
-        raise IngestError("This does not look like a real .xlsx file. Please re-save it from Excel.")
+        raise IngestError(
+            "This does not look like a real .xlsx file. Please re-save it from Excel."
+        )
     try:
         return pd.read_excel(io.BytesIO(data), header=None, dtype=object, engine="openpyxl")
     except Exception as exc:  # openpyxl raises many types for corrupt files
-        raise IngestError("The Excel file could not be opened. It may be damaged or password protected.") from exc
+        raise IngestError(
+            "The Excel file could not be opened. It may be damaged or password protected."
+        ) from exc
 
 
 def detect_header_row(raw: pd.DataFrame, known_words: set[str], scan: int = 15) -> int:
@@ -126,14 +129,18 @@ def read_table(
     header_row = detect_header_row(raw, known_words or set())
     if header_row:
         warnings.append(f"Skipped {header_row} title line(s) above the column headers.")
-    header = [str(c).strip() if c is not None and str(c).strip() not in ("", "nan") else f"column_{i+1}"
-              for i, c in enumerate(raw.iloc[header_row].tolist())]
+    header = [
+        str(c).strip() if c is not None and str(c).strip() not in ("", "nan") else f"column_{i + 1}"
+        for i, c in enumerate(raw.iloc[header_row].tolist())
+    ]
     frame = raw.iloc[header_row + 1 :].copy()
     frame.columns = _dedupe_headers(header)
     frame = frame.reset_index(drop=True)
 
     if frame.shape[1] > limits.max_columns:
-        raise IngestError(f"'{name}' has {frame.shape[1]} columns; the limit is {limits.max_columns}.")
+        raise IngestError(
+            f"'{name}' has {frame.shape[1]} columns; the limit is {limits.max_columns}."
+        )
     if len(frame) > limits.max_rows:
         raise IngestError(
             f"'{name}' has {len(frame):,} rows; the limit is {limits.max_rows:,}. "
@@ -176,7 +183,12 @@ def validate_image(data: bytes, name: str, limits: IngestLimits | None = None) -
         mime = "image/webp"
     else:
         raise IngestError("The file is not a valid JPG, PNG or WEBP photo.")
-    expected = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+    expected = {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+    }
     if expected.get(ext) != mime:
         raise IngestError("The photo's extension does not match its content.")
     return mime

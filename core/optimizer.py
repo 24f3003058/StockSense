@@ -58,8 +58,9 @@ class PurchasePlan:
         return self.lines[self.lines["order_qty"] > 0]
 
 
-def candidate_options(decided: pd.DataFrame, horizon_extra_days: int = 30,
-                      levels: tuple[float, ...] = DEFAULT_LEVELS) -> pd.DataFrame:
+def candidate_options(
+    decided: pd.DataFrame, horizon_extra_days: int = 30, levels: tuple[float, ...] = DEFAULT_LEVELS
+) -> pd.DataFrame:
     """Order-size options for every Reorder item: one row per (item, level).
 
     Columns: sku, level, qty, cost, value (expected gross profit protected).
@@ -75,9 +76,15 @@ def candidate_options(decided: pd.DataFrame, horizon_extra_days: int = 30,
         short = expected_shortfall(stock + qtys, r["avg_daily_demand"], r["daily_std"], horizon)
         base = float(expected_shortfall(stock, r["avg_daily_demand"], r["daily_std"], horizon))
         for q, sh in zip(qtys, short):
-            rows.append({"sku": r["sku"], "level": q / full if full else 0.0, "qty": float(q),
-                         "cost": float(q) * unit_cost,
-                         "value": max(base - float(sh), 0.0) * max(margin, 0.0)})
+            rows.append(
+                {
+                    "sku": r["sku"],
+                    "level": q / full if full else 0.0,
+                    "qty": float(q),
+                    "cost": float(q) * unit_cost,
+                    "value": max(base - float(sh), 0.0) * max(margin, 0.0),
+                }
+            )
     return pd.DataFrame(rows, columns=["sku", "level", "qty", "cost", "value"])
 
 
@@ -94,7 +101,7 @@ def _solve_dp(groups: list[pd.DataFrame], budget: float, grid: float) -> list[in
             if w > cap:
                 continue
             cand = np.full(cap + 1, -np.inf)
-            cand[w:] = best[:cap + 1 - w] + v
+            cand[w:] = best[: cap + 1 - w] + v
             better = cand > new + 1e-12
             new[better], pick[better] = cand[better], j
         best, choice[g] = new, pick
@@ -107,19 +114,34 @@ def _solve_dp(groups: list[pd.DataFrame], budget: float, grid: float) -> list[in
     return picks
 
 
-def optimize_purchases(decided: pd.DataFrame, budget: float, grid: float | None = None,
-                       horizon_extra_days: int = 30,
-                       levels: tuple[float, ...] = DEFAULT_LEVELS) -> PurchasePlan:
+def optimize_purchases(
+    decided: pd.DataFrame,
+    budget: float,
+    grid: float | None = None,
+    horizon_extra_days: int = 30,
+    levels: tuple[float, ...] = DEFAULT_LEVELS,
+) -> PurchasePlan:
     """Best order size per Reorder item within ``budget`` (see module docstring)."""
     if budget < 0:
         raise ValueError("Budget cannot be negative.")
     opts = candidate_options(decided, horizon_extra_days, levels)
     info = decided.set_index("sku")
     if opts.empty:
-        empty = pd.DataFrame(columns=["sku", "product_name", "supplier", "suggested_qty",
-                                      "order_qty", "cost", "value"])
+        empty = pd.DataFrame(
+            columns=[
+                "sku",
+                "product_name",
+                "supplier",
+                "suggested_qty",
+                "order_qty",
+                "cost",
+                "value",
+            ]
+        )
         return PurchasePlan(budget, empty, 0.0, 0.0, 0.0, 0.0)
-    groups = [g.sort_values("qty").reset_index(drop=True) for _, g in opts.groupby("sku", sort=False)]
+    groups = [
+        g.sort_values("qty").reset_index(drop=True) for _, g in opts.groupby("sku", sort=False)
+    ]
     full_cost = float(sum(g["cost"].iloc[-1] for g in groups))
     full_value = float(sum(g["value"].iloc[-1] for g in groups))
     if grid is None:  # ~20,000 budget steps keeps the DP fast at any budget size
@@ -128,20 +150,36 @@ def optimize_purchases(decided: pd.DataFrame, budget: float, grid: float | None 
     lines = []
     for g, j in zip(groups, picks):
         sku = g["sku"].iloc[0]
-        lines.append({"sku": sku, "product_name": info.loc[sku, "product_name"],
-                      "supplier": info.loc[sku, "supplier"],
-                      "suggested_qty": float(g["qty"].iloc[-1]),
-                      "order_qty": float(g["qty"].iloc[j]), "cost": float(g["cost"].iloc[j]),
-                      "value": float(g["value"].iloc[j]),
-                      "full_value": float(g["value"].iloc[-1])})
-    lines_df = pd.DataFrame(lines).sort_values(["value", "cost"], ascending=[False, True]) \
+        lines.append(
+            {
+                "sku": sku,
+                "product_name": info.loc[sku, "product_name"],
+                "supplier": info.loc[sku, "supplier"],
+                "suggested_qty": float(g["qty"].iloc[-1]),
+                "order_qty": float(g["qty"].iloc[j]),
+                "cost": float(g["cost"].iloc[j]),
+                "value": float(g["value"].iloc[j]),
+                "full_value": float(g["value"].iloc[-1]),
+            }
+        )
+    lines_df = (
+        pd.DataFrame(lines)
+        .sort_values(["value", "cost"], ascending=[False, True])
         .reset_index(drop=True)
-    return PurchasePlan(budget, lines_df, float(lines_df["cost"].sum()),
-                        float(lines_df["value"].sum()), full_cost, full_value)
+    )
+    return PurchasePlan(
+        budget,
+        lines_df,
+        float(lines_df["cost"].sum()),
+        float(lines_df["value"].sum()),
+        full_cost,
+        full_value,
+    )
 
 
-def greedy_full_orders(decided: pd.DataFrame, budget: float,
-                       horizon_extra_days: int = 30) -> tuple[float, float]:
+def greedy_full_orders(
+    decided: pd.DataFrame, budget: float, horizon_extra_days: int = 30
+) -> tuple[float, float]:
     """Hand-made baseline: whole orders by sales at risk until the budget runs out.
 
     Returns (cost, value) on the same value scale as the optimizer.

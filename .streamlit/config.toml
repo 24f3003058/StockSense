@@ -19,8 +19,10 @@ secondaryBackgroundColor = "#F1F4F2"
 toolbarMode = "minimal"
 
 [server]
-maxUploadSize = 15
+maxUploadSize = 15            # MB; the app also checks size, type, rows and columns itself
 headless = true
+enableXsrfProtection = true   # protect uploads and widget actions from cross-site requests
+enableCORS = true
 
 [browser]
 gatherUsageStats = false

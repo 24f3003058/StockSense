@@ -1,5 +1,7 @@
 # StockSense: cash-recovery autopilot for small retailers
 
+[![CI](https://github.com/24f3003058/StockSense/actions/workflows/ci.yml/badge.svg)](https://github.com/24f3003058/StockSense/actions/workflows/ci.yml)
+
 **Live demo:** https://stocksense-demo.streamlit.app/
 It opens on a **synthetic** demo shop, so it needs no login, setup or API key.
 Upload your own sales export on the **Data** page.
@@ -25,6 +27,17 @@ The owner has a billing app or a spreadsheet full of sales. What they don't have
 to turn it into answers: *what should I reorder, how much, and what should I clear, how?*
 Enterprise planning tools solve this, but they are too expensive and too complex for a
 single shop.
+
+### How StockSense meets the problem statement
+| Requirement (theme "Build Smarter Ecosystems", Industry / Business vertical) | Where it is met |
+|---|---|
+| Inventory management | Stock health classes, reorder point, order quantity, stock-out risk per product (sections 5.2, 5.4) |
+| Business analytics | Rupee dashboard: cash stuck, sales at risk, recoverable cash, ABC/XYZ grid, health score (5.7) |
+| Predictive analytics | Per-item forecasting with model choice, 80 % ranges and *measured* holdout accuracy (5.3, 6) |
+| Intelligent decision-making | One explained action per product from ordered rules (5.6); budget-limited purchase optimizer (5.8) |
+| Real working logic, not a UI mock-up | 8-stage pipeline in pure Python, 238 tests, run on real public data (6) |
+| Dynamic user interaction | Upload your own files, fix column matching, change assumptions, set a budget; everything recomputes |
+| Deployable | Public Streamlit deployment, no keys needed |
 
 ## 2. Proposed solution
 
@@ -253,7 +266,8 @@ The UCI run found two real problems, now fixed and covered by tests:
 * **SQLite + SQLAlchemy Core:** run history
 * **openpyxl:** Excel export
 * **Streamlit:** UI (top navigation, forms, AppTest UI tests)
-* **pytest:** 236 tests
+* **pytest + pytest-cov:** 238 tests, 96 % line coverage; **ruff** for lint and format;
+  GitHub Actions CI
 
 ## 8. Assumptions and limitations
 **Assumptions (all shown and editable in the app):**
@@ -290,7 +304,9 @@ The UCI run found two real problems, now fixed and covered by tests:
 StockSense does **not** replace a billing app. It sits on top of the export a billing app
 already produces. It is a prototype, not a substitute for an enterprise planner.
 
-## 10. Security and reliability
+## 10. Security, code quality, efficiency and accessibility
+
+### Security (details in [SECURITY.md](SECURITY.md))
 * Uploads are checked for allowed extensions (`.csv .tsv .txt .xlsx`), 15 MB size,
   300,000 rows and 60 columns, then parsed safely. There is no `pickle` or `eval`.
 * Excel and CSV exports neutralise any cell starting with `= + - @`, tab or CR, which
@@ -298,8 +314,53 @@ already produces. It is a prototype, not a substitute for an enterprise planner.
 * Text from files is escaped before any HTML is rendered.
 * No secrets are in the repo, and none are needed. `.env.example` documents the optional
   database path.
-* Plain-language errors are shown, the last good result is kept when a run fails, and
-  heavy results are cached.
+* Streamlit's XSRF and CORS protection are kept on. Run history uses SQLAlchemy bound
+  parameters. Nothing is sent to an external service.
+* A test uploads a file named `<img src=x onerror=alert(1)>.csv` and checks that it is
+  shown escaped.
+
+### Code quality
+* `core/` is pure Python with type hints and docstrings, and has no UI imports. `ui/` only
+  displays.
+* Every setting lives in frozen dataclasses (`core/config.py`); there are no magic numbers
+  in the logic.
+* Linting and formatting use **ruff** (pycodestyle, pyflakes, import order, bugbear,
+  pyupgrade and **bandit security rules**), configured in `pyproject.toml`. It is clean.
+* **GitHub Actions CI** runs lint, format check and the full test suite with coverage on
+  every push.
+
+### Efficiency
+* Results are cached by a SHA-256 fingerprint of the files and settings, so re-opening
+  the same data is instant. Exports and purchase plans are cached per run.
+* Smoothing-model grid search is vectorised in NumPy. The optimizer DP is vectorised over
+  the budget.
+
+| Measured run | Time |
+|---|---|
+| Demo, 20k rows | ~2 s |
+| UCI, 180,896 rows | ~11 s |
+| Optimizer | ~0.6 s |
+
+### Reliability
+* Each stage reports its status, and a failure shows a plain-language message while the
+  last good result stays on screen.
+* Missing data is flagged rather than invented. For example, with no stock list, stock is
+  treated as *unknown* (section 5.1).
+
+### Accessibility
+* **Every chart has a "Show this chart as a table" view** with a one-line text summary,
+  so screen-reader and keyboard users get the same numbers (tested).
+* Status is never shown by colour alone: it always has a word, and usually an icon too
+  ("Done, with notes", "Dead", "Under 1 %").
+* Text meets WCAG AA contrast (measured): body text 13.7 : 1, captions and muted text
+  6.0 : 1 (Streamlit's default caption grey, about 4.0 : 1, is overridden), demo-data chip
+  6.9 : 1, primary button 5.5 : 1.
+* The chart palette is a colourblind-safe blue/orange pair; single-series bars are
+  labelled directly, and the heatmap uses one hue from light to dark.
+* Every metric and control has a visible label, plus help text for anything technical.
+  All controls are standard Streamlit widgets that work with a keyboard.
+* Wording is plain and non-technical (for example "Cash stuck in dead stock"), amounts use
+  Indian digit grouping (Rs 1,28,500), and screenshots in this README have alt text.
 
 ## 11. How AI was used, responsibly
 * **Inside the app, no AI model makes or computes anything.** Every number comes from the
@@ -323,7 +384,9 @@ streamlit run app.py            # opens with the synthetic demo shop loaded
 
 ## 13. Run tests
 ```bash
-python -m pytest                # 236 tests
+pip install -r requirements-dev.txt          # ruff, pytest-cov
+python -m pytest --cov          # 238 tests, 96 % line coverage of core/ and ui/
+ruff check . && ruff format --check .
 ```
 The tests cover:
 * column mapping
@@ -338,8 +401,8 @@ The tests cover:
 * the purchase optimizer: dynamic programming vs brute force, budget never exceeded,
   never worse than the greedy baseline
 * the pipeline runner and cache
-* export sanitising
-* headless UI tests of every screen
+* export sanitising and HTML escaping of hostile file names
+* headless UI tests of every screen, including the table view of every chart
 
 ## 14. Data
 * `data/` contains **synthetic** files only, generated by `data/generate_sample.py`

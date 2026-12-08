@@ -58,7 +58,9 @@ class Spec:
     base: float  # mean units/day at peak or steady level
 
 
-def _festival_curve(days: pd.DatetimeIndex, centre: pd.Timestamp, before: int, after: int) -> np.ndarray:
+def _festival_curve(
+    days: pd.DatetimeIndex, centre: pd.Timestamp, before: int, after: int
+) -> np.ndarray:
     """Demand multiplier ramping up `before` days ahead of a festival and dying `after` it."""
     delta = (days - centre).days.to_numpy()
     up = np.clip(1 + delta / before, 0, 1) ** 2
@@ -70,28 +72,59 @@ def _build_catalogue(rng: np.random.Generator) -> list[Spec]:
     specs: list[Spec] = []
     n = 0
 
-    def add(name: str, cat: str, sup: str, price: float, pattern: str, base: float,
-            margin: tuple[float, float] = (0.28, 0.45)) -> None:
+    def add(
+        name: str,
+        cat: str,
+        sup: str,
+        price: float,
+        pattern: str,
+        base: float,
+        margin: tuple[float, float] = (0.28, 0.45),
+    ) -> None:
         nonlocal n
         n += 1
         cost = round(price * (1 - rng.uniform(*margin)), 0)
         specs.append(Spec(f"SS{n:04d}", name, cat, sup, float(price), float(cost), pattern, base))
 
     # Fast movers (24)
-    for item, price in [("Cotton Socks Pair", 99), ("Handkerchief 3-Pack", 120), ("Men Vest", 149),
-                        ("Ladies Brief 3-Pack", 299), ("Kids Socks Pair", 79), ("Hair Band Set", 60)]:
+    for item, price in [
+        ("Cotton Socks Pair", 99),
+        ("Handkerchief 3-Pack", 120),
+        ("Men Vest", 149),
+        ("Ladies Brief 3-Pack", 299),
+        ("Kids Socks Pair", 79),
+        ("Hair Band Set", 60),
+    ]:
         for size in ("S", "M", "L", "XL"):
-            add(f"{item} - {size}", "Innerwear & Basics", "Mehta Hosiery Works",
-                price, "fast", rng.uniform(1.5, 6.0))
+            add(
+                f"{item} - {size}",
+                "Innerwear & Basics",
+                "Mehta Hosiery Works",
+                price,
+                "fast",
+                rng.uniform(1.5, 6.0),
+            )
     # Medium: T-shirt and kurta variants (36)
     for colour in ("Black", "White", "Navy", "Maroon"):
         for size in ("S", "M", "L", "XL", "XXL"):
-            add(f"Round Neck T-Shirt - {colour} - {size}", "Apparel", "Shree Ganesh Textiles",
-                399, "medium", rng.uniform(0.3, 1.4))
+            add(
+                f"Round Neck T-Shirt - {colour} - {size}",
+                "Apparel",
+                "Shree Ganesh Textiles",
+                399,
+                "medium",
+                rng.uniform(0.3, 1.4),
+            )
     for colour in ("Yellow", "Green", "Pink", "Blue"):
         for size in ("M", "L", "XL", "XXL"):
-            add(f"Cotton Kurti - {colour} - {size}", "Apparel", "Shree Ganesh Textiles",
-                649, "medium", rng.uniform(0.2, 0.9))
+            add(
+                f"Cotton Kurti - {colour} - {size}",
+                "Apparel",
+                "Shree Ganesh Textiles",
+                649,
+                "medium",
+                rng.uniform(0.2, 0.9),
+            )
     # Slow / intermittent (28)
     for item, price, sup, cat in [
         ("Leather Wallet", 499, "Bharat Gift House", "Gifts"),
@@ -103,48 +136,115 @@ def _build_catalogue(rng: np.random.Generator) -> list[Spec]:
         ("Bath Towel", 299, "Shree Ganesh Textiles", "Home"),
     ]:
         for variant in ("Brown", "Black", "Classic", "Premium"):
-            add(f"{item} - {variant}", cat, sup, price * (1.4 if variant == "Premium" else 1),
-                "slow", rng.uniform(0.04, 0.3))
+            add(
+                f"{item} - {variant}",
+                cat,
+                sup,
+                price * (1.4 if variant == "Premium" else 1),
+                "slow",
+                rng.uniform(0.04, 0.3),
+            )
     # Footwear (8) medium-slow
     for item in ("Rubber Slipper", "Kids Sandal"):
         for size in ("6", "7", "8", "9"):
-            add(f"{item} - Size {size}", "Footwear", "Kumar Footwear Co",
-                249 if "Slipper" in item else 449, "medium", rng.uniform(0.15, 0.6))
+            add(
+                f"{item} - Size {size}",
+                "Footwear",
+                "Kumar Footwear Co",
+                249 if "Slipper" in item else 449,
+                "medium",
+                rng.uniform(0.15, 0.6),
+            )
     # Festival (16)
-    for item, price, fest in [("LED String Lights 10m", 299, "diwali"), ("Clay Diya Set of 12", 149, "diwali"),
-                              ("Rangoli Colour Pack", 99, "diwali"), ("Decorative Toran", 399, "diwali"),
-                              ("Diwali Gift Hamper Box", 999, "diwali"), ("Lantern Kandil", 349, "diwali"),
-                              ("Holi Gulal Pack", 120, "holi"), ("Water Pichkari", 199, "holi"),
-                              ("Holi Herbal Colour Set", 249, "holi"), ("Rakhi Designer", 149, "rakhi"),
-                              ("Rakhi Kids Cartoon", 99, "rakhi"), ("Rakhi Gift Combo", 499, "rakhi"),
-                              ("Silver Coated Pooja Thali", 799, "diwali"), ("Festive Kurta Set - M", 1299, "diwali"),
-                              ("Festive Kurta Set - L", 1299, "diwali"), ("Holi White Kurta", 499, "holi")]:
-        add(item, "Festive", "Raj Festive Traders", price, fest, rng.uniform(3, 12),
-            margin=(0.35, 0.55))
+    for item, price, fest in [
+        ("LED String Lights 10m", 299, "diwali"),
+        ("Clay Diya Set of 12", 149, "diwali"),
+        ("Rangoli Colour Pack", 99, "diwali"),
+        ("Decorative Toran", 399, "diwali"),
+        ("Diwali Gift Hamper Box", 999, "diwali"),
+        ("Lantern Kandil", 349, "diwali"),
+        ("Holi Gulal Pack", 120, "holi"),
+        ("Water Pichkari", 199, "holi"),
+        ("Holi Herbal Colour Set", 249, "holi"),
+        ("Rakhi Designer", 149, "rakhi"),
+        ("Rakhi Kids Cartoon", 99, "rakhi"),
+        ("Rakhi Gift Combo", 499, "rakhi"),
+        ("Silver Coated Pooja Thali", 799, "diwali"),
+        ("Festive Kurta Set - M", 1299, "diwali"),
+        ("Festive Kurta Set - L", 1299, "diwali"),
+        ("Holi White Kurta", 499, "holi"),
+    ]:
+        add(
+            item,
+            "Festive",
+            "Raj Festive Traders",
+            price,
+            fest,
+            rng.uniform(3, 12),
+            margin=(0.35, 0.55),
+        )
     # Weather (12)
-    for item, price, season in [("Umbrella 3-Fold", 399, "monsoon"), ("Kids Raincoat", 549, "monsoon"),
-                                ("Rain Poncho", 299, "monsoon"), ("Waterproof Shoe Cover", 199, "monsoon"),
-                                ("Woollen Sweater - M", 899, "winter"), ("Woollen Sweater - L", 899, "winter"),
-                                ("Pashmina-Style Shawl", 1199, "winter"), ("Thermal Inner Set - M", 599, "winter"),
-                                ("Thermal Inner Set - L", 599, "winter"), ("Woollen Cap", 199, "winter"),
-                                ("Hand Gloves Woollen", 179, "winter"), ("Muffler", 249, "winter")]:
-        add(item, "Seasonal", "Shree Ganesh Textiles" if season == "winter" else "Kumar Footwear Co",
-            price, season, rng.uniform(1.0, 4.0))
+    for item, price, season in [
+        ("Umbrella 3-Fold", 399, "monsoon"),
+        ("Kids Raincoat", 549, "monsoon"),
+        ("Rain Poncho", 299, "monsoon"),
+        ("Waterproof Shoe Cover", 199, "monsoon"),
+        ("Woollen Sweater - M", 899, "winter"),
+        ("Woollen Sweater - L", 899, "winter"),
+        ("Pashmina-Style Shawl", 1199, "winter"),
+        ("Thermal Inner Set - M", 599, "winter"),
+        ("Thermal Inner Set - L", 599, "winter"),
+        ("Woollen Cap", 199, "winter"),
+        ("Hand Gloves Woollen", 179, "winter"),
+        ("Muffler", 249, "winter"),
+    ]:
+        add(
+            item,
+            "Seasonal",
+            "Shree Ganesh Textiles" if season == "winter" else "Kumar Footwear Co",
+            price,
+            season,
+            rng.uniform(1.0, 4.0),
+        )
     # Trending up (4) and down (6)
     for item in ("Oversized Graphic Tee", "Cargo Joggers", "Co-ord Set", "Printed Tote Bag"):
         add(item, "Apparel", "Shree Ganesh Textiles", 599, "rising", rng.uniform(1.0, 2.5))
-    for item in ("Denim Jacket Classic", "Bootcut Jeans", "Printed Leggings", "Plain Dupatta",
-                 "Nehru Jacket", "Polo T-Shirt"):
+    for item in (
+        "Denim Jacket Classic",
+        "Bootcut Jeans",
+        "Printed Leggings",
+        "Plain Dupatta",
+        "Nehru Jacket",
+        "Polo T-Shirt",
+    ):
         add(item, "Apparel", "Shree Ganesh Textiles", 799, "falling", rng.uniform(0.8, 2.0))
     # Dead stock (16): sold early, then nothing for months
-    for item, price in [("Neon Track Pant", 699), ("Glitter Party Top", 899), ("Fidget Spinner", 149),
-                        ("Selfie Stick", 299), ("Printed Mask Pack", 99), ("Cricket Fan Jersey", 599),
-                        ("Velvet Blazer", 2499), ("Bluetooth Earphone Basic", 799), ("Sequin Clutch", 899),
-                        ("Faux Fur Stole", 1099), ("LED Shoe Lace", 199), ("Christmas Santa Cap", 149),
-                        ("Retro Sunglasses", 499), ("Embroidered Jutti", 999), ("Neon Crocs Style Clog", 799),
-                        ("Wool Blend Poncho", 1299)]:
-        add(item, "Gifts" if price < 300 else "Apparel", "Bharat Gift House", price, "dead",
-            rng.uniform(0.2, 0.8))
+    for item, price in [
+        ("Neon Track Pant", 699),
+        ("Glitter Party Top", 899),
+        ("Fidget Spinner", 149),
+        ("Selfie Stick", 299),
+        ("Printed Mask Pack", 99),
+        ("Cricket Fan Jersey", 599),
+        ("Velvet Blazer", 2499),
+        ("Bluetooth Earphone Basic", 799),
+        ("Sequin Clutch", 899),
+        ("Faux Fur Stole", 1099),
+        ("LED Shoe Lace", 199),
+        ("Christmas Santa Cap", 149),
+        ("Retro Sunglasses", 499),
+        ("Embroidered Jutti", 999),
+        ("Neon Crocs Style Clog", 799),
+        ("Wool Blend Poncho", 1299),
+    ]:
+        add(
+            item,
+            "Gifts" if price < 300 else "Apparel",
+            "Bharat Gift House",
+            price,
+            "dead",
+            rng.uniform(0.2, 0.8),
+        )
     return specs
 
 
@@ -164,9 +264,11 @@ def _daily_rate(spec: Spec, days: pd.DatetimeIndex, rng: np.random.Generator) ->
     elif spec.pattern == "monsoon":
         rate = spec.base * np.isin(month, [6, 7, 8, 9]) * (1 + 0.4 * np.isin(month, [7, 8])) + 0.02
     elif spec.pattern == "winter":
-        rate = spec.base * np.isin(month, [11, 12, 1, 2]) * (1 + 0.5 * np.isin(month, [12, 1])) + 0.02
+        rate = (
+            spec.base * np.isin(month, [11, 12, 1, 2]) * (1 + 0.5 * np.isin(month, [12, 1])) + 0.02
+        )
     elif spec.pattern == "rising":
-        rate = spec.base * (0.15 + 1.6 * t ** 1.5)
+        rate = spec.base * (0.15 + 1.6 * t**1.5)
     elif spec.pattern == "falling":
         rate = spec.base * (1.6 - 1.45 * t)
     elif spec.pattern == "dead":
@@ -222,16 +324,37 @@ def generate(seed: int = SEED) -> tuple[pd.DataFrame, list[list[str]]]:
         qty = rng.poisson(lam)
         sold = qty > 0
         if sold.any():
-            disc = np.where(rng.random(sold.sum()) < 0.12, rng.choice([0.9, 0.85, 0.8], sold.sum()), 1.0)
-            sales_parts.append(pd.DataFrame({
-                "date": days[sold], "sku": spec.sku, "qty": qty[sold],
-                "rate": np.round(spec.price * disc, 0),
-            }))
+            disc = np.where(
+                rng.random(sold.sum()) < 0.12, rng.choice([0.9, 0.85, 0.8], sold.sum()), 1.0
+            )
+            sales_parts.append(
+                pd.DataFrame(
+                    {
+                        "date": days[sold],
+                        "sku": spec.sku,
+                        "qty": qty[sold],
+                        "rate": np.round(spec.price * disc, 0),
+                    }
+                )
+            )
         recent = float(rate[-28:].mean())
-        stock_rows.append([spec.sku, spec.name, spec.category, str(_stock_for(spec, recent, rng)),
-                           _rs(spec.cost, rng), _rs(spec.price, rng), spec.supplier,
-                           str(SUPPLIERS[spec.supplier])])
-    sales = pd.concat(sales_parts, ignore_index=True).sort_values(["date", "sku"]).reset_index(drop=True)
+        stock_rows.append(
+            [
+                spec.sku,
+                spec.name,
+                spec.category,
+                str(_stock_for(spec, recent, rng)),
+                _rs(spec.cost, rng),
+                _rs(spec.price, rng),
+                spec.supplier,
+                str(SUPPLIERS[spec.supplier]),
+            ]
+        )
+    sales = (
+        pd.concat(sales_parts, ignore_index=True)
+        .sort_values(["date", "sku"])
+        .reset_index(drop=True)
+    )
 
     # --- deliberate mess -------------------------------------------------
     sales["Bill Date"] = sales["date"].dt.strftime("%d-%m-%Y")
@@ -266,8 +389,18 @@ def main() -> None:
     with stock_path.open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["SYNTHETIC DEMO DATA - Stock Summary as on 30-11-2026"])
-        w.writerow(["Item Code", "Item Description", "Category", "Closing Stock",
-                    "Purchase Rate", "MRP / Sale Rate", "Supplier Name", "Lead Time (days)"])
+        w.writerow(
+            [
+                "Item Code",
+                "Item Description",
+                "Category",
+                "Closing Stock",
+                "Purchase Rate",
+                "MRP / Sale Rate",
+                "Supplier Name",
+                "Lead Time (days)",
+            ]
+        )
         w.writerows(stock_rows)
     for p in (sales_path, stock_path):
         print(f"{p.name}: {p.stat().st_size / 1024:.0f} KB")

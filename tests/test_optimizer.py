@@ -34,8 +34,15 @@ def _random_options(rng: np.random.Generator, n_items: int) -> pd.DataFrame:
         full = int(rng.integers(2, 12))
         scale = float(rng.uniform(10, 200))
         for q in sorted({0, full // 4, full // 2, (3 * full) // 4, full}):
-            rows.append({"sku": f"S{i}", "level": q / full, "qty": float(q),
-                         "cost": float(q * unit), "value": scale * (1 - np.exp(-q / full * 2))})
+            rows.append(
+                {
+                    "sku": f"S{i}",
+                    "level": q / full,
+                    "qty": float(q),
+                    "cost": float(q * unit),
+                    "value": scale * (1 - np.exp(-q / full * 2)),
+                }
+            )
     return pd.DataFrame(rows)
 
 
@@ -88,6 +95,7 @@ def test_zero_budget_and_no_candidates(decided: pd.DataFrame) -> None:
 
 def test_large_budget_grid_is_fast(decided: pd.DataFrame) -> None:
     import time
+
     t = time.perf_counter()
     optimize_purchases(decided, 1e9)
     optimize_purchases(decided, 1e5)

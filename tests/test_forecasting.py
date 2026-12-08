@@ -10,6 +10,7 @@ import pytest
 from statsmodels.tsa.holtwinters import Holt, SimpleExpSmoothing
 
 from core.config import ForecastConfig
+from core.features import weekly_series
 from core.forecasting import (
     choose_model,
     croston_path,
@@ -23,7 +24,6 @@ from core.forecasting import (
     ses_path,
     wape,
 )
-from core.features import weekly_series
 from tests.test_features import sample_features  # noqa: F401  (shared fixture)
 
 AS_OF = pd.Timestamp("2026-11-30")
@@ -31,16 +31,18 @@ WEEKS = [AS_OF - pd.Timedelta(days=7 * k) for k in range(51, -1, -1)]
 
 
 def _weekly(**series: np.ndarray) -> pd.DataFrame:
-    return pd.DataFrame(series, index=WEEKS[-len(next(iter(series.values()))):]).T.astype(float)
+    return pd.DataFrame(series, index=WEEKS[-len(next(iter(series.values()))) :]).T.astype(float)
 
 
 # ------------------------------------------------- models vs statsmodels ----
 
+
 def test_ses_matches_statsmodels() -> None:
     y = np.random.default_rng(0).poisson(8, 40).astype(float)
     level, _ = ses_path(y, np.array([0.3]))
-    sm = SimpleExpSmoothing(y, initialization_method="known", initial_level=y[:4].mean()) \
-        .fit(smoothing_level=0.3, optimized=False)
+    sm = SimpleExpSmoothing(y, initialization_method="known", initial_level=y[:4].mean()).fit(
+        smoothing_level=0.3, optimized=False
+    )
     assert level[0] == pytest.approx(sm.forecast(1)[0])
 
 
@@ -49,9 +51,13 @@ def test_holt_damped_matches_statsmodels() -> None:
     fit = fit_holt(y)
     a, b, phi = fit.params["alpha"], fit.params["beta"], fit.params["phi"]
     t0 = (y[4:8].mean() - y[:4].mean()) / 4
-    sm = Holt(y, damped_trend=True, initialization_method="known", initial_level=y[:4].mean(),
-              initial_trend=t0).fit(smoothing_level=a, smoothing_trend=b, damping_trend=phi,
-                                    optimized=False)
+    sm = Holt(
+        y,
+        damped_trend=True,
+        initialization_method="known",
+        initial_level=y[:4].mean(),
+        initial_trend=t0,
+    ).fit(smoothing_level=a, smoothing_trend=b, damping_trend=phi, optimized=False)
     assert fit.predict(6) == pytest.approx(np.clip(sm.forecast(6), 0, None), rel=1e-9)
 
 
@@ -91,6 +97,7 @@ def test_variance_grows_with_horizon() -> None:
 
 
 # ---------------------------------------------------- selection & metrics ----
+
 
 def test_wape() -> None:
     assert wape(np.array([10, 10]), np.array([8, 13])) == pytest.approx(0.25)
@@ -151,11 +158,15 @@ def test_output_shapes_and_future_weeks() -> None:
     assert (r.forecasts["hi"] >= r.forecasts["forecast"] - 1).all()
     s = r.summary.set_index("sku")
     assert s.loc["a", "forecast_daily"] == pytest.approx(1.0)
-    assert s.loc["a", "forecast_total_lo"] <= s.loc["a", "forecast_total"] <= \
-        s.loc["a", "forecast_total_hi"]
+    assert (
+        s.loc["a", "forecast_total_lo"]
+        <= s.loc["a", "forecast_total"]
+        <= s.loc["a", "forecast_total_hi"]
+    )
 
 
 # -------------------------------------------------------------- intervals ----
+
 
 def test_interval_poisson_and_negative_binomial() -> None:
     lo, hi = interval(np.array([10.0, 10.0, 0.0]), np.array([10.0, 40.0, 0.0]), 0.8)
@@ -172,12 +183,16 @@ def test_interval_coverage_close_to_nominal_on_poisson_data() -> None:
 
 # --------------------------------------------------------------- demo data ----
 
+
 def test_demo_metrics_are_reported_honestly(sample_features: pd.DataFrame) -> None:  # noqa: F811
     from core.cleaning import clean_sales
     from core.ingest import read_table
     from tests.test_features import DATA
-    sales = clean_sales(read_table((DATA / "sample_sales.csv").read_bytes(), "s.csv").frame,
-                        today=pd.Timestamp("2026-12-01")).data
+
+    sales = clean_sales(
+        read_table((DATA / "sample_sales.csv").read_bytes(), "s.csv").frame,
+        today=pd.Timestamp("2026-12-01"),
+    ).data
     wk = weekly_series(sales, AS_OF, 52, pd.Index(sample_features["sku"]))
     r = forecast_items(wk, sample_features.set_index("sku")["demand_pattern"])
     m = r.metrics
@@ -190,8 +205,14 @@ def test_demo_metrics_are_reported_honestly(sample_features: pd.DataFrame) -> No
 
 
 def test_metrics_text_admits_when_baseline_wins() -> None:
-    m = {"items_evaluated": 5, "holdout_weeks": 8, "wape_model": 0.5, "wape_naive": 0.4,
-         "interval_level": 0.8, "interval_coverage": 0.8}
+    m = {
+        "items_evaluated": 5,
+        "holdout_weeks": 8,
+        "wape_model": 0.5,
+        "wape_naive": 0.4,
+        "interval_level": 0.8,
+        "interval_coverage": 0.8,
+    }
     assert "NOT better than" in metrics_text(m)
 
 

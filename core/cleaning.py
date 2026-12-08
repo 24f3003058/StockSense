@@ -32,36 +32,156 @@ class CleaningError(ValueError):
 
 #: Canonical field -> header spellings seen in Indian billing/Tally/Excel exports.
 FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
-    "date": ("date", "bill date", "invoice date", "inv date", "sale date", "sales date",
-             "txn date", "transaction date", "order date", "voucher date", "day", "dt",
-             "tarikh", "bill dt"),
-    "sku": ("sku", "sku code", "item code", "product code", "code", "barcode", "item id",
-            "product id", "article", "article no", "article code", "style code", "item no",
-            "part no", "hsn item code", "stock code", "stockcode", "stock no", "item sku",
-            "product sku", "variant sku"),
-    "product_name": ("product", "product name", "item", "item name", "item description",
-                     "description", "particulars", "name", "product description",
-                     "item details", "goods"),
-    "category": ("category", "group", "item group", "department", "dept",
-                 "product category", "section", "stock group", "sub category", "type"),
-    "qty": ("qty", "quantity", "units", "units sold", "qty sold", "sold qty", "sale qty",
-            "sales qty", "quantity sold", "pcs", "nos", "no of units", "unit sold",
-            "billed qty", "pieces"),
-    "unit_price": ("rate", "price", "selling price", "sale price", "sales price", "mrp",
-                   "unit price", "sp", "sale rate", "selling rate", "mrp sale rate",
-                   "retail price", "s p"),
-    "unit_cost": ("cost", "cost price", "purchase price", "purchase rate", "cp",
-                  "landing cost", "landed cost", "buy price", "buying price", "unit cost",
-                  "purchase cost", "c p"),
-    "amount": ("amount", "total", "net amount", "line total", "value", "sale value",
-               "sales value", "bill amount", "total amount", "net value"),
-    "supplier": ("supplier", "vendor", "supplier name", "vendor name", "party",
-                 "party name", "distributor", "wholesaler", "supplied by"),
-    "stock_on_hand": ("stock", "closing stock", "current stock", "on hand", "stock on hand",
-                      "stock qty", "balance", "balance qty", "qty in stock",
-                      "inventory", "soh", "closing qty", "available stock", "in stock"),
-    "lead_time_days": ("lead time", "lead time days", "delivery days", "supply days",
-                       "lead days"),
+    "date": (
+        "date",
+        "bill date",
+        "invoice date",
+        "inv date",
+        "sale date",
+        "sales date",
+        "txn date",
+        "transaction date",
+        "order date",
+        "voucher date",
+        "day",
+        "dt",
+        "tarikh",
+        "bill dt",
+    ),
+    "sku": (
+        "sku",
+        "sku code",
+        "item code",
+        "product code",
+        "code",
+        "barcode",
+        "item id",
+        "product id",
+        "article",
+        "article no",
+        "article code",
+        "style code",
+        "item no",
+        "part no",
+        "hsn item code",
+        "stock code",
+        "stockcode",
+        "stock no",
+        "item sku",
+        "product sku",
+        "variant sku",
+    ),
+    "product_name": (
+        "product",
+        "product name",
+        "item",
+        "item name",
+        "item description",
+        "description",
+        "particulars",
+        "name",
+        "product description",
+        "item details",
+        "goods",
+    ),
+    "category": (
+        "category",
+        "group",
+        "item group",
+        "department",
+        "dept",
+        "product category",
+        "section",
+        "stock group",
+        "sub category",
+        "type",
+    ),
+    "qty": (
+        "qty",
+        "quantity",
+        "units",
+        "units sold",
+        "qty sold",
+        "sold qty",
+        "sale qty",
+        "sales qty",
+        "quantity sold",
+        "pcs",
+        "nos",
+        "no of units",
+        "unit sold",
+        "billed qty",
+        "pieces",
+    ),
+    "unit_price": (
+        "rate",
+        "price",
+        "selling price",
+        "sale price",
+        "sales price",
+        "mrp",
+        "unit price",
+        "sp",
+        "sale rate",
+        "selling rate",
+        "mrp sale rate",
+        "retail price",
+        "s p",
+    ),
+    "unit_cost": (
+        "cost",
+        "cost price",
+        "purchase price",
+        "purchase rate",
+        "cp",
+        "landing cost",
+        "landed cost",
+        "buy price",
+        "buying price",
+        "unit cost",
+        "purchase cost",
+        "c p",
+    ),
+    "amount": (
+        "amount",
+        "total",
+        "net amount",
+        "line total",
+        "value",
+        "sale value",
+        "sales value",
+        "bill amount",
+        "total amount",
+        "net value",
+    ),
+    "supplier": (
+        "supplier",
+        "vendor",
+        "supplier name",
+        "vendor name",
+        "party",
+        "party name",
+        "distributor",
+        "wholesaler",
+        "supplied by",
+    ),
+    "stock_on_hand": (
+        "stock",
+        "closing stock",
+        "current stock",
+        "on hand",
+        "stock on hand",
+        "stock qty",
+        "balance",
+        "balance qty",
+        "qty in stock",
+        "inventory",
+        "soh",
+        "closing qty",
+        "available stock",
+        "in stock",
+    ),
+    "lead_time_days": ("lead time", "lead time days", "delivery days", "supply days", "lead days"),
 }
 
 SALES_REQUIRED = ("date", "sku", "qty")
@@ -171,8 +291,18 @@ def parse_numbers(series: pd.Series) -> pd.Series:
     return out
 
 
-_DATE_FORMATS_DAYFIRST = ("%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%d.%m.%y", "%d-%m-%y", "%d/%m/%y",
-                          "%d-%b-%Y", "%d %b %Y", "%d-%b-%y", "%d %B %Y")
+_DATE_FORMATS_DAYFIRST = (
+    "%d-%m-%Y",
+    "%d/%m/%Y",
+    "%d.%m.%Y",
+    "%d.%m.%y",
+    "%d-%m-%y",
+    "%d/%m/%y",
+    "%d-%b-%Y",
+    "%d %b %Y",
+    "%d-%b-%y",
+    "%d %B %Y",
+)
 _DATE_FORMATS_MONTHFIRST = ("%m/%d/%Y", "%m-%d-%Y", "%m/%d/%y", "%b %d %Y", "%B %d %Y")
 
 
@@ -195,8 +325,11 @@ def _parse_one_date(value: Any, dayfirst: bool) -> pd.Timestamp:
     text = re.sub(r"\s+\d{1,2}:\d{2}(:\d{2})?(\s*[ap]m)?$", "", text, flags=re.IGNORECASE)
     if re.fullmatch(r"\d{4}[-/.]\d{1,2}[-/.]\d{1,2}", text):  # ISO-like, unambiguous
         return pd.to_datetime(text.replace("/", "-").replace(".", "-"), errors="coerce")
-    formats = (_DATE_FORMATS_DAYFIRST + _DATE_FORMATS_MONTHFIRST) if dayfirst else (
-        _DATE_FORMATS_MONTHFIRST + _DATE_FORMATS_DAYFIRST)
+    formats = (
+        (_DATE_FORMATS_DAYFIRST + _DATE_FORMATS_MONTHFIRST)
+        if dayfirst
+        else (_DATE_FORMATS_MONTHFIRST + _DATE_FORMATS_DAYFIRST)
+    )
     for fmt in formats:
         try:
             return pd.Timestamp(pd.to_datetime(text, format=fmt))
@@ -250,9 +383,14 @@ class CleanReport:
         return asdict(self)
 
 
-def _apply_mapping(raw: pd.DataFrame, cfg: CleaningConfig, required: tuple[str, ...],
-                   override: dict[str, str] | None, report: CleanReport,
-                   what: str) -> pd.DataFrame:
+def _apply_mapping(
+    raw: pd.DataFrame,
+    cfg: CleaningConfig,
+    required: tuple[str, ...],
+    override: dict[str, str] | None,
+    report: CleanReport,
+    what: str,
+) -> pd.DataFrame:
     cm = map_columns(list(raw.columns), cfg.fuzzy_cutoff, override)
     report.column_mapping = cm.mapping
     report.mapping_confidence = cm.scores
@@ -264,8 +402,12 @@ def _apply_mapping(raw: pd.DataFrame, cfg: CleaningConfig, required: tuple[str, 
         report.warnings.append("No item-code column found, so product names are used as codes.")
     missing = [f for f in required if f not in df.columns]
     if missing:
-        nice = {"date": "a date", "sku": "an item code or product name", "qty": "quantity sold",
-                "stock_on_hand": "current stock"}
+        nice = {
+            "date": "a date",
+            "sku": "an item code or product name",
+            "qty": "quantity sold",
+            "stock_on_hand": "current stock",
+        }
         need = ", ".join(nice.get(m, m) for m in missing)
         found = ", ".join(map(str, raw.columns[:12]))
         raise CleaningError(
@@ -313,8 +455,11 @@ def clean_sales(
     if cfg.drop_exact_duplicates:
         before = len(df)
         df = df.drop_duplicates()
-        report.add("duplicate_rows_removed", before - len(df),
-                   "{n} exact duplicate row(s) removed (treated as double entries).")
+        report.add(
+            "duplicate_rows_removed",
+            before - len(df),
+            "{n} exact duplicate row(s) removed (treated as double entries).",
+        )
 
     out = pd.DataFrame(index=df.index)
     out["date"] = parse_dates(df["date"], cfg.dayfirst)
@@ -328,25 +473,39 @@ def clean_sales(
             out[col] = parse_numbers(df[col])
 
     raw_date_blank = _clean_text(df["date"].astype("string")).isna()
-    report.add("missing_date", int((out["date"].isna() & raw_date_blank).sum()),
-               "{n} row(s) had no date and were removed.")
-    report.add("unreadable_date", int((out["date"].isna() & ~raw_date_blank).sum()),
-               "{n} row(s) had a date we could not read and were removed.")
-    report.add("missing_item", int(out["sku"].isna().sum()),
-               "{n} row(s) had no item code/name and were removed.")
-    report.add("missing_qty", int(out["qty"].isna().sum()),
-               "{n} row(s) had no readable quantity and were removed.")
+    report.add(
+        "missing_date",
+        int((out["date"].isna() & raw_date_blank).sum()),
+        "{n} row(s) had no date and were removed.",
+    )
+    report.add(
+        "unreadable_date",
+        int((out["date"].isna() & ~raw_date_blank).sum()),
+        "{n} row(s) had a date we could not read and were removed.",
+    )
+    report.add(
+        "missing_item",
+        int(out["sku"].isna().sum()),
+        "{n} row(s) had no item code/name and were removed.",
+    )
+    report.add(
+        "missing_qty",
+        int(out["qty"].isna().sum()),
+        "{n} row(s) had no readable quantity and were removed.",
+    )
     out = out.dropna(subset=["date", "sku", "qty"])
 
-    report.add("returns_excluded", int((out["qty"] < 0).sum()),
-               "{n} negative-quantity row(s) look like returns and were left out of demand.")
+    report.add(
+        "returns_excluded",
+        int((out["qty"] < 0).sum()),
+        "{n} negative-quantity row(s) look like returns and were left out of demand.",
+    )
     report.add("zero_qty_rows", int((out["qty"] == 0).sum()))
     out = out[out["qty"] > 0]
 
     today = (today or pd.Timestamp.today()).normalize()
     future = out["date"] > today + pd.Timedelta(days=cfg.max_future_days)
-    report.add("future_dates", int(future.sum()),
-               "{n} row(s) dated in the future were removed.")
+    report.add("future_dates", int(future.sum()), "{n} row(s) dated in the future were removed.")
     out = out[~future]
 
     # Unit price: explicit rate > amount/qty > item median > left NaN (filled in product master).
@@ -361,19 +520,28 @@ def clean_sales(
     if missing_price.any():
         med = out.loc[~missing_price].groupby("sku")["unit_price"].median()
         out.loc[missing_price, "unit_price"] = (
-            out.loc[missing_price, "sku"].map(med).astype(float).to_numpy())
-        report.add("prices_filled", int(missing_price.sum()),
-                   "{n} missing/zero price(s) filled with the item's usual price.")
+            out.loc[missing_price, "sku"].map(med).astype(float).to_numpy()
+        )
+        report.add(
+            "prices_filled",
+            int(missing_price.sum()),
+            "{n} missing/zero price(s) filled with the item's usual price.",
+        )
 
     # Unusually large quantities are flagged, never silently changed.
     if len(out):
         med_qty = out.groupby("sku")["qty"].transform("median")
-        report.add("large_qty_flagged", int((out["qty"] > 50 * med_qty.clip(lower=1)).sum()),
-                   "{n} row(s) have a quantity over 50x the item's usual sale; please check them.")
+        report.add(
+            "large_qty_flagged",
+            int((out["qty"] > 50 * med_qty.clip(lower=1)).sum()),
+            "{n} row(s) have a quantity over 50x the item's usual sale; please check them.",
+        )
 
     if out.empty:
-        raise CleaningError("No usable sales rows remained after cleaning. "
-                            "Please check the date and quantity columns.")
+        raise CleaningError(
+            "No usable sales rows remained after cleaning. "
+            "Please check the date and quantity columns."
+        )
     out = out.sort_values(["date", "sku"]).reset_index(drop=True)
     report.rows_out = len(out)
     return CleanResult(data=out, report=report)
@@ -406,19 +574,31 @@ def clean_stock(
         if col in df.columns:
             out[col] = parse_numbers(df[col])
 
-    report.add("missing_item", int(out["sku"].isna().sum()),
-               "{n} stock row(s) had no item code and were removed.")
+    report.add(
+        "missing_item",
+        int(out["sku"].isna().sum()),
+        "{n} stock row(s) had no item code and were removed.",
+    )
     out = out.dropna(subset=["sku"])
-    report.add("missing_stock", int(out["stock_on_hand"].isna().sum()),
-               "{n} item(s) had a blank stock count; taken as 0.")
+    report.add(
+        "missing_stock",
+        int(out["stock_on_hand"].isna().sum()),
+        "{n} item(s) had a blank stock count; taken as 0.",
+    )
     out["stock_on_hand"] = out["stock_on_hand"].fillna(0)
-    report.add("negative_stock", int((out["stock_on_hand"] < 0).sum()),
-               "{n} item(s) showed negative stock (a billing-system artefact); taken as 0.")
+    report.add(
+        "negative_stock",
+        int((out["stock_on_hand"] < 0).sum()),
+        "{n} item(s) showed negative stock (a billing-system artefact); taken as 0.",
+    )
     out["stock_on_hand"] = out["stock_on_hand"].clip(lower=0)
     before = len(out)
     out = out.drop_duplicates(subset="sku", keep="last")
-    report.add("duplicate_items", before - len(out),
-               "{n} item code(s) appeared twice in the stock list; the last row was kept.")
+    report.add(
+        "duplicate_items",
+        before - len(out),
+        "{n} item code(s) appeared twice in the stock list; the last row was kept.",
+    )
     out = out.reset_index(drop=True)
     report.rows_out = len(out)
     return CleanResult(data=out, report=report)
@@ -428,9 +608,19 @@ def clean_stock(
 # Product master
 # ---------------------------------------------------------------------------
 
-PRODUCT_COLUMNS = ["sku", "product_name", "category", "supplier", "unit_price", "unit_cost",
-                   "stock_on_hand", "lead_time_days", "price_estimated", "cost_estimated",
-                   "stock_known"]
+PRODUCT_COLUMNS = [
+    "sku",
+    "product_name",
+    "category",
+    "supplier",
+    "unit_price",
+    "unit_cost",
+    "stock_on_hand",
+    "lead_time_days",
+    "price_estimated",
+    "cost_estimated",
+    "stock_known",
+]
 
 
 def build_products(
@@ -450,27 +640,35 @@ def build_products(
     a = assumptions or Assumptions()
     warnings: list[str] = []
     last = sales.sort_values("date").groupby("sku")
-    from_sales = pd.DataFrame({
-        "unit_price": sales.groupby("sku")["unit_price"].median(),
-        "product_name": last["product_name"].last() if "product_name" in sales else None,
-        "category": last["category"].last() if "category" in sales else None,
-        "supplier": last["supplier"].last() if "supplier" in sales else None,
-        "unit_cost": sales.groupby("sku")["unit_cost"].median() if "unit_cost" in sales else None,
-        "stock_on_hand": last["stock_on_hand"].last() if "stock_on_hand" in sales else None,
-        "lead_time_days": last["lead_time_days"].last() if "lead_time_days" in sales else None,
-    })
+    from_sales = pd.DataFrame(
+        {
+            "unit_price": sales.groupby("sku")["unit_price"].median(),
+            "product_name": last["product_name"].last() if "product_name" in sales else None,
+            "category": last["category"].last() if "category" in sales else None,
+            "supplier": last["supplier"].last() if "supplier" in sales else None,
+            "unit_cost": sales.groupby("sku")["unit_cost"].median()
+            if "unit_cost" in sales
+            else None,
+            "stock_on_hand": last["stock_on_hand"].last() if "stock_on_hand" in sales else None,
+            "lead_time_days": last["lead_time_days"].last() if "lead_time_days" in sales else None,
+        }
+    )
     if stock is not None and len(stock):
         st = stock.set_index("sku")
         skus = from_sales.index.union(st.index)
         prod = st.reindex(skus).combine_first(from_sales.reindex(skus))
         only_stock = st.index.difference(from_sales.index)
         if len(only_stock):
-            warnings.append(f"{len(only_stock)} item(s) are in stock but have no sales in the file; "
-                            "they are treated as not selling.")
+            warnings.append(
+                f"{len(only_stock)} item(s) are in stock but have no sales in the file; "
+                "they are treated as not selling."
+            )
         no_stock_row = from_sales.index.difference(st.index)
         if len(no_stock_row):
-            warnings.append(f"{len(no_stock_row)} sold item(s) are missing from the stock list; "
-                            "their stock is taken as 0.")
+            warnings.append(
+                f"{len(no_stock_row)} sold item(s) are missing from the stock list; "
+                "their stock is taken as 0."
+            )
     else:
         prod = from_sales.copy()
     prod.index.name = "sku"
@@ -489,9 +687,11 @@ def build_products(
         prod["stock_on_hand"] = stock_qty.fillna(0).clip(lower=0)
     else:
         prod["stock_on_hand"] = np.nan
-        warnings.append("No stock quantities were provided, so stock is treated as unknown: "
-                        "reorder quantities, stock-out risk, dead-stock value and recoverable "
-                        "cash are not calculated. Upload a stock list for full results.")
+        warnings.append(
+            "No stock quantities were provided, so stock is treated as unknown: "
+            "reorder quantities, stock-out risk, dead-stock value and recoverable "
+            "cash are not calculated. Upload a stock list for full results."
+        )
     for col in ("sku", "product_name", "category", "supplier"):
         prod[col] = prod[col].astype("string")
     prod["product_name"] = prod["product_name"].fillna(prod["sku"])
@@ -516,8 +716,10 @@ def build_products(
     prod["unit_cost"] = prod["unit_cost"].fillna(prod["unit_price"] * cat_ratio)
     n_cost = int(prod["cost_estimated"].sum())
     if n_cost:
-        warnings.append(f"{n_cost} item(s) had no cost price; estimated from similar items "
-                        f"(or {a.default_cost_ratio:.0%} of selling price).")
+        warnings.append(
+            f"{n_cost} item(s) had no cost price; estimated from similar items "
+            f"(or {a.default_cost_ratio:.0%} of selling price)."
+        )
     n_price = int(prod["price_estimated"].sum())
     if n_price:
         warnings.append(f"{n_price} item(s) had no selling price; estimated from their category.")
@@ -525,6 +727,7 @@ def build_products(
     n_lead = int(prod["lead_time_days"].isna().sum())
     prod["lead_time_days"] = prod["lead_time_days"].fillna(a.default_lead_time_days).clip(lower=1)
     if n_lead:
-        warnings.append(f"{n_lead} item(s) had no supplier lead time; "
-                        f"assumed {a.default_lead_time_days} days.")
+        warnings.append(
+            f"{n_lead} item(s) had no supplier lead time; assumed {a.default_lead_time_days} days."
+        )
     return prod[PRODUCT_COLUMNS].sort_values("sku").reset_index(drop=True), warnings

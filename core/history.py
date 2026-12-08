@@ -36,7 +36,8 @@ DEFAULT_DB = "stocksense_runs.db"
 _meta = MetaData()
 
 runs_table = Table(
-    "runs", _meta,
+    "runs",
+    _meta,
     Column("run_id", String(40), primary_key=True),
     Column("started_at", String(32), nullable=False),
     Column("duration_s", Float),
@@ -53,7 +54,8 @@ runs_table = Table(
 )
 
 stages_table = Table(
-    "stages", _meta,
+    "stages",
+    _meta,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("run_id", String(40), ForeignKey("runs.run_id"), index=True),
     Column("position", Integer),
@@ -79,35 +81,51 @@ class RunStore:
         if engine is None:
             target = str(path or default_db_path())
             if target == ":memory:":  # one shared connection, or each would see an empty DB
-                engine = create_engine("sqlite://", poolclass=StaticPool,
-                                       connect_args={"check_same_thread": False})
+                engine = create_engine(
+                    "sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False}
+                )
             else:
                 Path(target).parent.mkdir(parents=True, exist_ok=True)
-                engine = create_engine(f"sqlite:///{target}",
-                                       connect_args={"check_same_thread": False})
+                engine = create_engine(
+                    f"sqlite:///{target}", connect_args={"check_same_thread": False}
+                )
         self.engine = engine
         _meta.create_all(self.engine)
 
     def save(self, run: dict[str, Any], stages: list[dict[str, Any]]) -> None:
         """Insert one run and its stages in a single transaction."""
         with self.engine.begin() as conn:
-            conn.execute(insert(runs_table).values(
-                run_id=run["run_id"], started_at=run["started_at"],
-                duration_s=run.get("duration_s"), status=run["status"],
-                fingerprint=run.get("fingerprint"), source=run.get("source"),
-                rows_in=run.get("rows_in"), items=run.get("items"),
-                failed_stage=run.get("failed_stage"), error=run.get("error"),
-                reused=int(bool(run.get("reused"))),
-                kpis_json=json.dumps(run.get("kpis") or {}),
-                config_json=json.dumps(run.get("config") or {}),
-            ))
+            conn.execute(
+                insert(runs_table).values(
+                    run_id=run["run_id"],
+                    started_at=run["started_at"],
+                    duration_s=run.get("duration_s"),
+                    status=run["status"],
+                    fingerprint=run.get("fingerprint"),
+                    source=run.get("source"),
+                    rows_in=run.get("rows_in"),
+                    items=run.get("items"),
+                    failed_stage=run.get("failed_stage"),
+                    error=run.get("error"),
+                    reused=int(bool(run.get("reused"))),
+                    kpis_json=json.dumps(run.get("kpis") or {}),
+                    config_json=json.dumps(run.get("config") or {}),
+                )
+            )
             for i, s in enumerate(stages):
-                conn.execute(insert(stages_table).values(
-                    run_id=run["run_id"], position=i, name=s["name"], status=s["status"],
-                    duration_s=s.get("duration_s"), rows_in=s.get("rows_in"),
-                    rows_out=s.get("rows_out"), warnings_json=json.dumps(s.get("warnings") or []),
-                    error=s.get("error"),
-                ))
+                conn.execute(
+                    insert(stages_table).values(
+                        run_id=run["run_id"],
+                        position=i,
+                        name=s["name"],
+                        status=s["status"],
+                        duration_s=s.get("duration_s"),
+                        rows_in=s.get("rows_in"),
+                        rows_out=s.get("rows_out"),
+                        warnings_json=json.dumps(s.get("warnings") or []),
+                        error=s.get("error"),
+                    )
+                )
 
     def recent_runs(self, limit: int = 20) -> pd.DataFrame:
         """Most recent runs first, with headline KPIs unpacked."""
@@ -124,8 +142,11 @@ class RunStore:
 
     def stages(self, run_id: str) -> pd.DataFrame:
         """Stages of one run in order."""
-        q = (select(stages_table).where(stages_table.c.run_id == run_id)
-             .order_by(stages_table.c.position))
+        q = (
+            select(stages_table)
+            .where(stages_table.c.run_id == run_id)
+            .order_by(stages_table.c.position)
+        )
         with self.engine.connect() as conn:
             df = pd.DataFrame([dict(r._mapping) for r in conn.execute(q)])
         if not df.empty:
@@ -135,8 +156,12 @@ class RunStore:
 
     def last_good(self) -> dict[str, Any] | None:
         """The most recent successful run (summary only)."""
-        q = (select(runs_table).where(runs_table.c.status != "failed")
-             .order_by(desc(runs_table.c.started_at)).limit(1))
+        q = (
+            select(runs_table)
+            .where(runs_table.c.status != "failed")
+            .order_by(desc(runs_table.c.started_at))
+            .limit(1)
+        )
         with self.engine.connect() as conn:
             row = conn.execute(q).first()
         if row is None:

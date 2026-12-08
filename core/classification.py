@@ -49,8 +49,9 @@ def xyz_class(cv: pd.Series, x_cut: float = 0.50, y_cut: float = 1.00) -> pd.Ser
     if not 0 < x_cut < y_cut:
         raise ValueError("XYZ cuts must satisfy 0 < X < Y.")
     c = cv.astype(float)
-    return pd.Series(np.where(c <= x_cut, "X", np.where(c <= y_cut, "Y", "Z")),
-                     index=cv.index, dtype=object)
+    return pd.Series(
+        np.where(c <= x_cut, "X", np.where(c <= y_cut, "Y", "Z")), index=cv.index, dtype=object
+    )
 
 
 def health_class(feat: pd.DataFrame, cfg: ClassificationConfig) -> tuple[pd.Series, pd.Series]:
@@ -85,12 +86,17 @@ def health_class(feat: pd.DataFrame, cfg: ClassificationConfig) -> tuple[pd.Seri
         elif slow_recency[i]:
             reason[i] = f"No sale in {int(days[i])} days (Slow after {cfg.slow_after_days})."
         elif slow_cover[i]:
-            cv_txt = "never runs out at current speed" if not np.isfinite(cover[i]) \
+            cv_txt = (
+                "never runs out at current speed"
+                if not np.isfinite(cover[i])
                 else f"{cover[i]:,.0f} days of stock"
+            )
             reason[i] = f"Stock lasts too long: {cv_txt} (Slow above {cfg.slow_cover_days:,.0f})."
         elif fast[i]:
-            reason[i] = (f"Sells {speed[i]:.1f} units/day, in the top "
-                         f"{cfg.fast_top_share:.0%} of active items.")
+            reason[i] = (
+                f"Sells {speed[i]:.1f} units/day, in the top "
+                f"{cfg.fast_top_share:.0%} of active items."
+            )
         else:
             reason[i] = f"Sells {speed[i]:.2f} units/day, last sale {int(days[i])} day(s) ago."
     return health, reason
@@ -111,8 +117,10 @@ def classify(feat: pd.DataFrame, cfg: ClassificationConfig | None = None) -> pd.
     out["revenue_share"] = share
     out["abc_reason"] = [f"{s:.1%} of total revenue." for s in share]
     out["xyz_reason"] = [
-        "Not enough sales history to judge." if not np.isfinite(c)
-        else f"Weekly sales vary by {c:.0%} of their average." for c in out["weekly_cv"]
+        "Not enough sales history to judge."
+        if not np.isfinite(c)
+        else f"Weekly sales vary by {c:.0%} of their average."
+        for c in out["weekly_cv"]
     ]
     out["health"] = pd.Categorical(out["health"], categories=HEALTH_ORDER, ordered=True)
     return out

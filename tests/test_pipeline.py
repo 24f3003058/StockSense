@@ -39,6 +39,7 @@ def demo_result():
 
 # ------------------------------------------------------------ happy path ----
 
+
 def test_all_stages_run_in_order(demo_result) -> None:
     r = demo_result
     assert [s.name for s in r.stages] == list(STAGES)
@@ -55,9 +56,11 @@ def test_outputs_and_report(demo_result) -> None:
     assert {"forecast_daily", "model", "seasonal", "stockout_prob"} <= set(d.columns)
     rep = demo_result.report
     assert rep["capital_blocked_dead"] == pytest.approx(
-        d.loc[d["health"].astype(str) == "Dead", "stock_value_cost"].sum())
+        d.loc[d["health"].astype(str) == "Dead", "stock_value_cost"].sum()
+    )
     assert rep["revenue_at_risk"] == pytest.approx(
-        d.loc[d["action"] == "Reorder", "impact_value"].sum())
+        d.loc[d["action"] == "Reorder", "impact_value"].sum()
+    )
     assert 0 <= rep["health_score"] <= 100
     assert "held back" in rep["forecast_text"]
     assert sum(v["items"] for v in rep["by_action"].values()) == 150
@@ -65,8 +68,15 @@ def test_outputs_and_report(demo_result) -> None:
 
 def test_stage_table(demo_result) -> None:
     t = stage_table(demo_result)
-    assert list(t.columns) == ["stage", "status", "seconds", "rows_in", "rows_out", "warnings",
-                               "message"]
+    assert list(t.columns) == [
+        "stage",
+        "status",
+        "seconds",
+        "rows_in",
+        "rows_out",
+        "warnings",
+        "message",
+    ]
     assert len(t) == len(STAGES)
 
 
@@ -81,7 +91,8 @@ def test_deterministic_and_cached() -> None:
     assert not c.reused
     pd.testing.assert_frame_equal(
         a.outputs["decided"][["sku", "action", "impact_value"]],
-        c.outputs["decided"][["sku", "action", "impact_value"]])
+        c.outputs["decided"][["sku", "action", "impact_value"]],
+    )
 
 
 def test_config_changes_fingerprint() -> None:
@@ -101,8 +112,14 @@ def test_sales_only_file_works() -> None:
     # Stock is unknown, not zero: no stock-based figure is invented.
     rep, d = r.report, r.outputs["decided"]
     assert rep["stock_known"] is False
-    for k in ("capital_blocked_dead", "revenue_at_risk", "recoverable_cash",
-              "cash_for_reorders", "health_score", "items_at_risk"):
+    for k in (
+        "capital_blocked_dead",
+        "revenue_at_risk",
+        "recoverable_cash",
+        "cash_for_reorders",
+        "health_score",
+        "items_at_risk",
+    ):
         assert rep[k] is None, k
     assert not d["action"].isin(["Reorder", "Discount", "Bundle", "Liquidate"]).any()
     assert d["stockout_prob"].isna().all() and d["suggested_order_qty"].isna().all()
@@ -112,8 +129,10 @@ def test_sales_only_file_works() -> None:
     assert (d.loc[d["health"] == "Dead", "action"] == "Stop buying").all()
     # The workbook says what is missing instead of showing Rs 0.
     from openpyxl import load_workbook
-    from core.export import action_plan_xlsx
+
     from core.config import PipelineConfig
+    from core.export import action_plan_xlsx
+
     wb = load_workbook(io.BytesIO(action_plan_xlsx(d, rep, PipelineConfig())))
     assert "Needs a stock list" in [c.value for c in wb["Summary"]["B"]]
 
@@ -123,15 +142,20 @@ def test_stock_list_missing_an_item_counts_it_as_zero() -> None:
     sales, stock = load_demo_inputs()
     lines = stock.data.decode("utf-8-sig").splitlines()
     header_at = next(i for i, ln in enumerate(lines) if "," in ln and not ln.startswith('"'))
-    trimmed = "\n".join(lines[:header_at + 1] + lines[header_at + 2:])
+    trimmed = "\n".join(lines[: header_at + 1] + lines[header_at + 2 :])
     r = run_pipeline(sales, InputFile("stock.csv", trimmed.encode()), today=TODAY)
     assert r.ok and r.report["stock_known"] is True
     assert r.outputs["decided"]["stock_known"].all()
 
 
 def test_xlsx_input() -> None:
-    df = pd.DataFrame({"Date": ["01-11-2026", "02-11-2026"] * 30,
-                       "Item": ["Socks", "Cap"] * 30, "Qty": [2, 1] * 30})
+    df = pd.DataFrame(
+        {
+            "Date": ["01-11-2026", "02-11-2026"] * 30,
+            "Item": ["Socks", "Cap"] * 30,
+            "Qty": [2, 1] * 30,
+        }
+    )
     buf = io.BytesIO()
     df.to_excel(buf, index=False)
     r = run_pipeline(InputFile("sales.xlsx", buf.getvalue()), today=TODAY)
@@ -140,19 +164,23 @@ def test_xlsx_input() -> None:
 
 # --------------------------------------------------------------- failures ----
 
-@pytest.mark.parametrize("name,data,stage,words", [
-    ("sales.exe", b"x", "ingest", "type"),
-    ("sales.csv", b"", "ingest", "empty"),
-    ("sales.csv", b"foo,bar\n1,2\n", "validate", "no column"),
-    ("sales.csv", b"Date,Item,Qty\nhello,A,1\nworld,B,2\n", "validate", "dates"),
-    ("sales.csv", b"Date,Item,Qty\n01-11-2026,A,-1\n02-11-2026,B,0\n", "clean", "usable"),
-])
+
+@pytest.mark.parametrize(
+    "name,data,stage,words",
+    [
+        ("sales.exe", b"x", "ingest", "type"),
+        ("sales.csv", b"", "ingest", "empty"),
+        ("sales.csv", b"foo,bar\n1,2\n", "validate", "no column"),
+        ("sales.csv", b"Date,Item,Qty\nhello,A,1\nworld,B,2\n", "validate", "dates"),
+        ("sales.csv", b"Date,Item,Qty\n01-11-2026,A,-1\n02-11-2026,B,0\n", "clean", "usable"),
+    ],
+)
 def test_failures_name_the_stage(name: str, data: bytes, stage: str, words: str) -> None:
     r = run_pipeline(InputFile(name, data), today=TODAY)
     assert not r.ok and r.failed_stage == stage
     assert words in r.error.lower()
     names = [s.name for s in r.stages]
-    after = names[names.index(stage) + 1:]
+    after = names[names.index(stage) + 1 :]
     assert all(s.status == "skipped" for s in r.stages if s.name in after)
 
 
@@ -167,6 +195,7 @@ def test_unexpected_error_is_contained(monkeypatch) -> None:
 
     def boom(*a, **k):
         raise ZeroDivisionError("internal detail")
+
     monkeypatch.setattr(p, "decide_actions", boom)
     sales, stock = load_demo_inputs()
     r = run_pipeline(sales, stock, today=TODAY, use_cache=False)
@@ -181,6 +210,7 @@ def test_single_product_file() -> None:
 
 
 # ---------------------------------------------------------------- history ----
+
 
 def test_history_logs_every_run(demo_result) -> None:
     store = RunStore(":memory:")
@@ -216,9 +246,16 @@ def test_history_failure_never_breaks_run(monkeypatch) -> None:
 
 # ----------------------------------------------------------------- report ----
 
+
 def test_health_score_bounds_and_components() -> None:
-    base = pd.DataFrame({"health": ["Fast", "Dead"], "stock_value_cost": [100.0, 0.0],
-                         "revenue_window": [1000.0, 0.0], "stockout_prob": [0.1, 0.0]})
+    base = pd.DataFrame(
+        {
+            "health": ["Fast", "Dead"],
+            "stock_value_cost": [100.0, 0.0],
+            "revenue_window": [1000.0, 0.0],
+            "stockout_prob": [0.1, 0.0],
+        }
+    )
     assert health_score(base)[0] == 100.0
     worst = base.assign(health=["Dead", "Dead"], stockout_prob=[0.9, 0.9])
     assert health_score(worst)[0] == 0.0

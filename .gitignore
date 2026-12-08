@@ -25,3 +25,8 @@ exports/
 Thumbs.db
 .vscode/
 .idea/
+
+# test coverage data
+.coverage
+htmlcov/
+.ruff_cache/

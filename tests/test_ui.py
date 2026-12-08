@@ -17,10 +17,13 @@ def _page(module: str) -> AppTest:
     def script(module: str, root: str) -> None:
         import importlib
         import sys
+
         sys.path.insert(0, root)
         importlib.import_module(f"ui.{module}").render()
-    return AppTest.from_function(script, kwargs={"module": module, "root": str(ROOT)},
-                                 default_timeout=120)
+
+    return AppTest.from_function(
+        script, kwargs={"module": module, "root": str(ROOT)}, default_timeout=120
+    )
 
 
 def _clean(at: AppTest) -> None:
@@ -32,8 +35,12 @@ def test_app_opens_on_dashboard_with_demo() -> None:
     _clean(at)
     assert not at.error
     labels = {m.label for m in at.metric}
-    assert {"Cash stuck in dead stock", "Sales at risk from stock-outs", "Cash you can recover",
-            "Inventory health"} <= labels
+    assert {
+        "Cash stuck in dead stock",
+        "Sales at risk from stock-outs",
+        "Cash you can recover",
+        "Inventory health",
+    } <= labels
     assert all(m.value.startswith("Rs") for m in at.metric if "Cash" in m.label)
 
 
@@ -80,19 +87,24 @@ def test_settings_change_reruns_pipeline() -> None:
 
 def _sales_only_page(module: str) -> AppTest:
     """A page whose session already holds a run on the demo sales file without stock."""
+
     def script(module: str, root: str) -> None:
         import importlib
         import sys
+
         sys.path.insert(0, root)
         import streamlit as st
 
         from core.pipeline import load_demo_inputs
         from ui.common import run_and_remember
+
         if "result" not in st.session_state:
             run_and_remember(load_demo_inputs()[0], None, demo=False)
         importlib.import_module(f"ui.{module}").render()
-    return AppTest.from_function(script, kwargs={"module": module, "root": str(ROOT)},
-                                 default_timeout=120)
+
+    return AppTest.from_function(
+        script, kwargs={"module": module, "root": str(ROOT)}, default_timeout=120
+    )
 
 
 def test_dashboard_without_stock_list_invents_no_stock_figures() -> None:
@@ -127,3 +139,36 @@ def test_purchase_plan_needs_stock_list() -> None:
     at = _sales_only_page("purchase_view").run()
     _clean(at)
     assert any("needs a stock list" in i.value for i in at.info)
+
+
+def test_hostile_file_name_is_escaped_in_html() -> None:
+    """A file name is shown inside raw HTML (the page header chip): it must be escaped."""
+
+    def script(root: str) -> None:
+        import sys
+
+        sys.path.insert(0, root)
+        import streamlit as st
+
+        from core.pipeline import InputFile, load_demo_inputs
+        from ui import dashboard_view
+        from ui.common import run_and_remember
+
+        if "result" not in st.session_state:
+            data = load_demo_inputs()[0].data
+            run_and_remember(InputFile("<img src=x onerror=alert(1)>.csv", data), None, False)
+        dashboard_view.render()
+
+    at = AppTest.from_function(script, kwargs={"root": str(ROOT)}, default_timeout=120).run()
+    _clean(at)
+    html_blocks = [m.value for m in at.markdown if "ss-header" in m.value]
+    assert html_blocks and all("<img" not in h for h in html_blocks)
+    assert any("&lt;img src=x onerror=alert(1)&gt;" in h for h in html_blocks), html_blocks
+
+
+def test_every_chart_has_a_table_view() -> None:
+    at = _page("dashboard_view").run()
+    _clean(at)
+    n_charts = len(at.get("plotly_chart"))
+    tables = [e for e in at.expander if e.label == "Show this chart as a table"]
+    assert n_charts == 2 and len(tables) == n_charts

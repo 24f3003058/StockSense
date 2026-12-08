@@ -22,12 +22,22 @@ from core.pipeline import InputFile, clear_cache, load_demo_inputs, run_pipeline
 TODAY = pd.Timestamp("2026-12-01")
 
 
-@pytest.mark.parametrize("raw,safe", [
-    ("=HYPERLINK(\"http://x\",\"y\")", "'=HYPERLINK(\"http://x\",\"y\")"),
-    ("+cmd|' /C calc'!A0", "'+cmd|' /C calc'!A0"), ("-2+3", "'-2+3"), ("@SUM(A1)", "'@SUM(A1)"),
-    ("\t=1", "'\t=1"), ("\r=1", "'\r=1"),
-    ("Socks", "Socks"), ("", ""), (-5, -5), (3.2, 3.2), (None, None),
-])
+@pytest.mark.parametrize(
+    "raw,safe",
+    [
+        ('=HYPERLINK("http://x","y")', '\'=HYPERLINK("http://x","y")'),
+        ("+cmd|' /C calc'!A0", "'+cmd|' /C calc'!A0"),
+        ("-2+3", "'-2+3"),
+        ("@SUM(A1)", "'@SUM(A1)"),
+        ("\t=1", "'\t=1"),
+        ("\r=1", "'\r=1"),
+        ("Socks", "Socks"),
+        ("", ""),
+        (-5, -5),
+        (3.2, 3.2),
+        (None, None),
+    ],
+)
 def test_sanitize_cell(raw, safe) -> None:
     assert sanitize_cell(raw) == safe
 
@@ -47,7 +57,7 @@ def malicious_result():
     clear_cache()
     rows = ["Date,Item,Qty,Rate,Supplier"]
     for d in range(1, 29):
-        rows.append(f"{d:02d}-11-2026,=HYPERLINK(\"http://evil\"),3,100,@evil supplier")
+        rows.append(f'{d:02d}-11-2026,=HYPERLINK("http://evil"),3,100,@evil supplier')
         rows.append(f"{d:02d}-11-2026,Plain Socks,2,99,+cmd")
     r = run_pipeline(InputFile("s.csv", "\n".join(rows).encode()), today=TODAY)
     assert r.ok
@@ -55,8 +65,9 @@ def malicious_result():
 
 
 def test_xlsx_has_no_live_formulas(malicious_result) -> None:
-    data = action_plan_xlsx(malicious_result.outputs["decided"], malicious_result.report,
-                            PipelineConfig())
+    data = action_plan_xlsx(
+        malicious_result.outputs["decided"], malicious_result.report, PipelineConfig()
+    )
     wb = load_workbook(io.BytesIO(data))
     assert wb.sheetnames == ["Summary", "Action plan", "Reorder by supplier", "Assumptions"]
     for ws in wb.worksheets:
@@ -80,8 +91,7 @@ def test_demo_workbook_contents() -> None:
     sales, stock = load_demo_inputs()
     r = run_pipeline(sales, stock, today=TODAY)
     d = r.outputs["decided"]
-    wb = load_workbook(io.BytesIO(action_plan_xlsx(d, r.report, PipelineConfig(),
-                                                   synthetic=True)))
+    wb = load_workbook(io.BytesIO(action_plan_xlsx(d, r.report, PipelineConfig(), synthetic=True)))
     assert "SYNTHETIC" in str(wb["Summary"]["B2"].value)
     plan = action_plan_table(d)
     assert len(plan) == 150 and plan["Impact (Rs)"].is_monotonic_decreasing
@@ -94,6 +104,14 @@ def test_demo_workbook_contents() -> None:
 
 
 def test_reorder_by_supplier_empty() -> None:
-    d = pd.DataFrame({"action": ["Hold"], "supplier": ["S"], "sku": ["A"], "product_name": ["A"],
-                      "order_qty": [0.0], "unit_cost": [1.0]})
+    d = pd.DataFrame(
+        {
+            "action": ["Hold"],
+            "supplier": ["S"],
+            "sku": ["A"],
+            "product_name": ["A"],
+            "order_qty": [0.0],
+            "unit_cost": [1.0],
+        }
+    )
     assert reorder_by_supplier(d).empty

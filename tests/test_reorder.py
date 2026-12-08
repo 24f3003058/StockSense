@@ -84,14 +84,16 @@ def test_days_until_stockout_and_text() -> None:
 
 
 def _items() -> pd.DataFrame:
-    return pd.DataFrame({
-        "sku": ["low", "high", "none"],
-        "avg_daily_demand": [4.0, 1.0, 0.0],
-        "daily_std": [2.0, 1.0, 0.0],
-        "lead_time_days": [4.0, 4.0, 7.0],
-        "stock_on_hand": [10.0, 100.0, 20.0],
-        "unit_cost": [50.0, 50.0, 50.0],
-    })
+    return pd.DataFrame(
+        {
+            "sku": ["low", "high", "none"],
+            "avg_daily_demand": [4.0, 1.0, 0.0],
+            "daily_std": [2.0, 1.0, 0.0],
+            "lead_time_days": [4.0, 4.0, 7.0],
+            "stock_on_hand": [10.0, 100.0, 20.0],
+            "unit_cost": [50.0, 50.0, 50.0],
+        }
+    )
 
 
 def test_reorder_plan_cover_method() -> None:
@@ -112,8 +114,9 @@ def test_reorder_plan_cover_method() -> None:
 
 
 def test_reorder_plan_eoq_method_and_horizon() -> None:
-    cfg = ReorderConfig(order_method="eoq", ordering_cost=300, holding_cost_rate=0.24,
-                        risk_horizon_days=10)
+    cfg = ReorderConfig(
+        order_method="eoq", ordering_cost=300, holding_cost_rate=0.24, risk_horizon_days=10
+    )
     r = reorder_plan(_items(), cfg).set_index("sku")
     q = eoq(365 * 4, 300, 50, 0.24)
     assert r.loc["low", "suggested_order_qty"] == math.ceil(q)
@@ -147,6 +150,7 @@ def test_sample_plan(sample_features: pd.DataFrame) -> None:  # noqa: F811
 
 def test_expected_shortfall() -> None:
     from core.reorder import expected_shortfall
+
     # No stock: every unit demanded is short.
     assert expected_shortfall(0, 2.0, math.sqrt(2.0), 5) == pytest.approx(10.0)
     # Huge stock: nothing short; no demand: nothing short.

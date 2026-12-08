@@ -29,6 +29,9 @@ CSS = """
   [data-testid="stVerticalBlockBorderWrapper"]:has(> div > [data-testid="stVerticalBlock"]) {
       background: #FFFFFF; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);}
   [data-testid="stMetric"] {background: #FFFFFF;}
+  /* Captions: Streamlit's default grey is ~4.0:1 on this background; #52606D is 6.0:1 (AA). */
+  [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
+      color: #52606D !important; opacity: 1 !important;}
   [data-testid="stMetricValue"] {font-size: 1.75rem; font-weight: 650;}
   [data-testid="stMetricLabel"] p {font-size: 0.85rem; color: #52606D;}
   /* Page header */
@@ -65,8 +68,14 @@ CSS = """
 """
 
 STATUS_ICON = {"ok": "✅", "warning": "⚠️", "failed": "❌", "skipped": "⏭️", "pending": "…"}
-STATUS_WORD = {"ok": "Done", "warning": "Done, with notes", "failed": "Failed",
-               "skipped": "Not run", "pending": "Waiting", "success": "Success"}
+STATUS_WORD = {
+    "ok": "Done",
+    "warning": "Done, with notes",
+    "failed": "Failed",
+    "skipped": "Not run",
+    "pending": "Waiting",
+    "success": "Success",
+}
 
 
 def apply_theme() -> None:
@@ -87,15 +96,23 @@ def current_config() -> PipelineConfig:
 
 # ------------------------------------------------------------- running ----
 
-def run_and_remember(sales: InputFile, stock: InputFile | None, demo: bool,
-                     use_cache: bool = True) -> PipelineResult:
+
+def run_and_remember(
+    sales: InputFile, stock: InputFile | None, demo: bool, use_cache: bool = True
+) -> PipelineResult:
     """Run the pipeline, keep the last good result, and log the run."""
     previous = st.session_state.get("last_good")
     if st.session_state.get("inputs") and st.session_state["inputs"][0] != sales:
         st.session_state["overrides"] = {}  # a new file starts with automatic mapping
-    result = run_pipeline(sales, stock, current_config(),
-                          overrides=st.session_state.get("overrides"),
-                          store=get_store(), previous=previous, use_cache=use_cache)
+    result = run_pipeline(
+        sales,
+        stock,
+        current_config(),
+        overrides=st.session_state.get("overrides"),
+        store=get_store(),
+        previous=previous,
+        use_cache=use_cache,
+    )
     st.session_state["inputs"] = (sales, stock)
     st.session_state["result"] = result
     st.session_state["is_demo"] = demo
@@ -121,8 +138,10 @@ def ensure_result() -> PipelineResult:
 def no_results_yet(result: PipelineResult) -> bool:
     """Show a friendly note when there is nothing to display; True if the page should stop."""
     if result.outputs.get("decided") is None:
-        st.warning("No results yet: the last run stopped early. See the Pipeline page for why, "
-                   "or fix the columns on the Data page.")
+        st.warning(
+            "No results yet: the last run stopped early. See the Pipeline page for why, "
+            "or fix the columns on the Data page."
+        )
         return True
     if not result.ok and result.using_previous:
         st.info(f"The last run stopped at '{result.failed_stage}'. Showing your previous results.")
@@ -130,6 +149,7 @@ def no_results_yet(result: PipelineResult) -> bool:
 
 
 # -------------------------------------------------------------- layout ----
+
 
 def page_header(title: str, subtitle: str) -> None:
     """Title, one-line purpose, and a chip saying whose data is shown."""
@@ -145,15 +165,18 @@ def page_header(title: str, subtitle: str) -> None:
         chip += f' <span class="ss-chip">Data up to {as_of} · {rep.get("items", 0)} products</span>'
     st.markdown(
         f'<div class="ss-header"><div><h1>{html.escape(title)}</h1>'
-        f'<p>{html.escape(subtitle)}</p></div><div>{chip}</div></div>',
-        unsafe_allow_html=True)
+        f"<p>{html.escape(subtitle)}</p></div><div>{chip}</div></div>",
+        unsafe_allow_html=True,
+    )
 
 
 def section(title: str, sub: str = "") -> None:
     """Card section title with an optional one-line explanation."""
-    st.markdown(f'<p class="ss-section">{html.escape(title)}</p>'
-                + (f'<p class="ss-sub">{html.escape(sub)}</p>' if sub else ""),
-                unsafe_allow_html=True)
+    st.markdown(
+        f'<p class="ss-section">{html.escape(title)}</p>'
+        + (f'<p class="ss-sub">{html.escape(sub)}</p>' if sub else ""),
+        unsafe_allow_html=True,
+    )
 
 
 def sidebar_status(data_page: object) -> None:
@@ -171,28 +194,42 @@ def sidebar_status(data_page: object) -> None:
                 demo = st.session_state.get("is_demo", True)
                 rep = result.report or {}
                 src = "Demo shop (synthetic)" if demo else result.source
-                rows = [("Source", src),
-                        ("Data up to", pd.Timestamp(rep["as_of"]).strftime("%d %b %Y")
-                         if rep.get("as_of") else "-"),
-                        ("Products", f"{rep.get('items', 0):,}"),
-                        ("Last run", STATUS_WORD.get(result.status, result.status))]
-                st.markdown("".join(
-                    f'<p class="ss-side-k">{html.escape(k)}</p>'
-                    f'<p class="ss-side-v">{html.escape(str(v))}</p>' for k, v in rows),
-                    unsafe_allow_html=True)
+                rows = [
+                    ("Source", src),
+                    (
+                        "Data up to",
+                        pd.Timestamp(rep["as_of"]).strftime("%d %b %Y")
+                        if rep.get("as_of")
+                        else "-",
+                    ),
+                    ("Products", f"{rep.get('items', 0):,}"),
+                    ("Last run", STATUS_WORD.get(result.status, result.status)),
+                ]
+                st.markdown(
+                    "".join(
+                        f'<p class="ss-side-k">{html.escape(k)}</p>'
+                        f'<p class="ss-side-v">{html.escape(str(v))}</p>'
+                        for k, v in rows
+                    ),
+                    unsafe_allow_html=True,
+                )
                 if not rep.get("stock_known", True):
                     st.caption("No stock list: stock figures are not calculated.")
                 elif rep.get("health_score") is not None:
-                    st.progress(min(max(rep["health_score"] / 100, 0.0), 1.0),
-                                text=f"Inventory health {rep['health_score']:.0f}/100")
+                    st.progress(
+                        min(max(rep["health_score"] / 100, 0.0), 1.0),
+                        text=f"Inventory health {rep['health_score']:.0f}/100",
+                    )
         st.page_link(data_page, label="Upload your own files", icon="⬆️")
         if not st.session_state.get("is_demo", True):
             if st.button("Back to the demo shop", width="stretch"):
                 sales, stock = load_demo_inputs()
                 run_and_remember(sales, stock, demo=True)
                 st.rerun()
-        st.caption("Files stay in this session. Nothing is sent anywhere and nothing is "
-                   "ordered or messaged automatically.")
+        st.caption(
+            "Files stay in this session. Nothing is sent anywhere and nothing is "
+            "ordered or messaged automatically."
+        )
 
 
 def stage_cards_html(result: PipelineResult) -> str:
@@ -204,8 +241,20 @@ def stage_cards_html(result: PipelineResult) -> str:
             f'<div class="ss-stage ss-{html.escape(s.status)}">'
             f'<div class="n">Step {i}</div>'
             f'<div class="t">{STATUS_ICON.get(s.status, "")} {html.escape(s.label)}</div>'
-            f'<div class="m">{s.duration_s:.2f}s · {rows}</div></div>')
+            f'<div class="m">{s.duration_s:.2f}s · {rows}</div></div>'
+        )
     return '<div class="ss-stages">' + "".join(cards) + "</div>"
+
+
+def chart(fig: object, table: pd.DataFrame, alt: str) -> None:
+    """A chart plus the same numbers as a table, for screen readers and keyboard users.
+
+    ``alt`` is a one-sentence text summary shown under the chart's table toggle.
+    """
+    st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
+    with st.expander("Show this chart as a table"):
+        st.caption(alt)
+        st.dataframe(table, hide_index=True, width="stretch")
 
 
 def money(v: float) -> str:
@@ -214,9 +263,9 @@ def money(v: float) -> str:
 
 
 @st.cache_data(max_entries=6, show_spinner=False)
-def export_files(fingerprint: str, synthetic: bool, _result: PipelineResult,
-                 _config: PipelineConfig) -> tuple[bytes, bytes]:
+def export_files(
+    fingerprint: str, synthetic: bool, _result: PipelineResult, _config: PipelineConfig
+) -> tuple[bytes, bytes]:
     """Excel and CSV action plan, built once per run (keyed by the run fingerprint)."""
     d = _result.outputs["decided"]
-    return (action_plan_xlsx(d, _result.report, _config, synthetic=synthetic),
-            action_plan_csv(d))
+    return (action_plan_xlsx(d, _result.report, _config, synthetic=synthetic), action_plan_csv(d))

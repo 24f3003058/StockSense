@@ -10,8 +10,8 @@ from core.classification import abc_class, class_summary, classify, health_class
 from core.config import ClassificationConfig
 from tests.test_features import sample_features  # noqa: F401  (shared fixture)
 
-
 # ------------------------------------------------------------------ ABC ----
+
 
 def test_abc_textbook_example() -> None:
     rev = pd.Series([50, 30, 10, 5, 3, 2], index=list("abcdef"), dtype=float)
@@ -46,6 +46,7 @@ def test_abc_a_share_is_about_80_percent() -> None:
 
 # ------------------------------------------------------------------ XYZ ----
 
+
 def test_xyz_cuts_and_unknown() -> None:
     cv = pd.Series([0.2, 0.5, 0.7, 1.0, 1.5, np.nan])
     assert xyz_class(cv).tolist() == ["X", "X", "Y", "Y", "Z", "Z"]
@@ -56,21 +57,32 @@ def test_xyz_cuts_and_unknown() -> None:
 
 # --------------------------------------------------------------- health ----
 
+
 def _feat() -> pd.DataFrame:
-    return pd.DataFrame({
-        "sku": ["never", "old", "quiet", "overstock", "f1", "f2", "m1", "m2", "m3", "m4"],
-        "never_sold": [True] + [False] * 9,
-        "days_since_last_sale": [np.nan, 100, 50, 1, 0, 0, 2, 3, 4, 5],
-        "days_of_cover": [np.inf, np.inf, 300, 400, 10, 12, 30, 40, 50, 60],
-        "avg_daily_demand": [0, 0, 0.1, 0.5, 9, 8, 1, 1.5, 0.8, 0.6],
-    }).set_index("sku")
+    return pd.DataFrame(
+        {
+            "sku": ["never", "old", "quiet", "overstock", "f1", "f2", "m1", "m2", "m3", "m4"],
+            "never_sold": [True] + [False] * 9,
+            "days_since_last_sale": [np.nan, 100, 50, 1, 0, 0, 2, 3, 4, 5],
+            "days_of_cover": [np.inf, np.inf, 300, 400, 10, 12, 30, 40, 50, 60],
+            "avg_daily_demand": [0, 0, 0.1, 0.5, 9, 8, 1, 1.5, 0.8, 0.6],
+        }
+    ).set_index("sku")
 
 
 def test_health_rules_in_order() -> None:
     h, reason = health_class(_feat(), ClassificationConfig(fast_top_share=0.34))
     assert h.to_dict() == {
-        "never": "Dead", "old": "Dead", "quiet": "Slow", "overstock": "Slow",
-        "f1": "Fast", "f2": "Fast", "m1": "Medium", "m2": "Medium", "m3": "Medium", "m4": "Medium",
+        "never": "Dead",
+        "old": "Dead",
+        "quiet": "Slow",
+        "overstock": "Slow",
+        "f1": "Fast",
+        "f2": "Fast",
+        "m1": "Medium",
+        "m2": "Medium",
+        "m3": "Medium",
+        "m4": "Medium",
     }
     assert "100 days" in reason["old"] and "No sale recorded" in reason["never"]
     assert "400 days" in reason["overstock"] and "top" in reason["f1"]
@@ -93,7 +105,15 @@ def test_at_least_one_fast_when_items_sell() -> None:
 
 def test_classify_adds_columns(sample_features: pd.DataFrame) -> None:  # noqa: F811
     c = classify(sample_features)
-    for col in ("health", "abc", "xyz", "health_reason", "abc_reason", "xyz_reason", "revenue_share"):
+    for col in (
+        "health",
+        "abc",
+        "xyz",
+        "health_reason",
+        "abc_reason",
+        "xyz_reason",
+        "revenue_share",
+    ):
         assert col in c.columns
     assert set(c["health"].astype(str)) == {"Fast", "Medium", "Slow", "Dead"}
     assert c["revenue_share"].sum() == pytest.approx(1.0)
@@ -105,9 +125,17 @@ def test_classify_adds_columns(sample_features: pd.DataFrame) -> None:  # noqa: 
 
 
 def test_classify_single_product() -> None:
-    f = pd.DataFrame({"sku": ["A"], "never_sold": [False], "days_since_last_sale": [0.0],
-                      "days_of_cover": [5.0], "avg_daily_demand": [2.0],
-                      "revenue_total": [500.0], "weekly_cv": [np.nan],
-                      "stock_value_cost": [100.0]})
+    f = pd.DataFrame(
+        {
+            "sku": ["A"],
+            "never_sold": [False],
+            "days_since_last_sale": [0.0],
+            "days_of_cover": [5.0],
+            "avg_daily_demand": [2.0],
+            "revenue_total": [500.0],
+            "weekly_cv": [np.nan],
+            "stock_value_cost": [100.0],
+        }
+    )
     c = classify(f)
     assert c.loc[0, "health"] == "Fast" and c.loc[0, "abc"] == "A" and c.loc[0, "xyz"] == "Z"

@@ -36,8 +36,9 @@ def analysis_date(sales: pd.DataFrame) -> pd.Timestamp:
     return pd.Timestamp(sales["date"].max()).normalize()
 
 
-def weekly_series(sales: pd.DataFrame, as_of: pd.Timestamp, weeks: int,
-                  skus: pd.Index | None = None) -> pd.DataFrame:
+def weekly_series(
+    sales: pd.DataFrame, as_of: pd.Timestamp, weeks: int, skus: pd.Index | None = None
+) -> pd.DataFrame:
     """Units sold per item per week, oldest week first.
 
     Returns a wide frame (rows = sku, columns = week-end dates) with zeros for
@@ -46,8 +47,13 @@ def weekly_series(sales: pd.DataFrame, as_of: pd.Timestamp, weeks: int,
     age = (as_of - sales["date"]).dt.days
     keep = (age >= 0) & (age < 7 * weeks)
     bucket = (age[keep] // 7).astype(int)
-    grid = (sales.loc[keep, "qty"].astype(float).groupby([sales.loc[keep, "sku"], bucket]).sum()
-            .unstack(fill_value=0.0))
+    grid = (
+        sales.loc[keep, "qty"]
+        .astype(float)
+        .groupby([sales.loc[keep, "sku"], bucket])
+        .sum()
+        .unstack(fill_value=0.0)
+    )
     grid = grid.reindex(columns=range(weeks), fill_value=0.0)
     if skus is not None:
         grid = grid.reindex(skus, fill_value=0.0)
@@ -73,8 +79,9 @@ def _daily_stats(sales: pd.DataFrame, as_of: pd.Timestamp, eff_days: pd.Series) 
     daily = daily[daily["age"] < daily["sku"].map(eff_days).fillna(0)]
     daily["sq"] = daily["qty"] ** 2
     sums = daily.groupby("sku")[["qty", "sq"]].sum()
-    out = pd.DataFrame({"units_window": sums["qty"], "sumsq": sums["sq"]}) \
-        .reindex(eff_days.index, fill_value=0.0)
+    out = pd.DataFrame({"units_window": sums["qty"], "sumsq": sums["sq"]}).reindex(
+        eff_days.index, fill_value=0.0
+    )
     n = eff_days.clip(lower=1).astype(float)
     mean = out["units_window"] / n
     var = (out["sumsq"] - n * mean**2) / (n - 1).clip(lower=1)
@@ -116,8 +123,12 @@ def compute_features(
     f["days_since_last_sale"] = (as_of - last).dt.days.astype(float)
     f["days_since_first_sale"] = (as_of - first).dt.days.astype(float)
     f["units_total"] = g["qty"].sum().reindex(skus, fill_value=0.0)
-    f["revenue_total"] = (sales["qty"] * sales["unit_price"]).groupby(sales["sku"]).sum() \
+    f["revenue_total"] = (
+        (sales["qty"] * sales["unit_price"])
+        .groupby(sales["sku"])
+        .sum()
         .reindex(skus, fill_value=0.0)
+    )
 
     # Recent demand speed, measured only over the days the item has existed.
     eff_days = (f["days_since_first_sale"] + 1).clip(upper=cfg.demand_window_days).fillna(0)
@@ -125,8 +136,12 @@ def compute_features(
     f = f.join(_daily_stats(sales, as_of, eff_days))
     win_start = as_of - pd.Timedelta(days=cfg.demand_window_days - 1)
     recent = sales[sales["date"] >= win_start]
-    f["revenue_window"] = (recent["qty"] * recent["unit_price"]).groupby(recent["sku"]).sum() \
+    f["revenue_window"] = (
+        (recent["qty"] * recent["unit_price"])
+        .groupby(recent["sku"])
+        .sum()
         .reindex(skus, fill_value=0.0)
+    )
 
     # Weekly variability and intermittency over the item's own history.
     wk = weekly_series(sales, as_of, cfg.history_weeks, skus).to_numpy()
@@ -155,11 +170,16 @@ def compute_features(
     out = prod.join(f)
     stock = out["stock_on_hand"].astype(float)
     d = out["avg_daily_demand"]
-    out["days_of_cover"] = np.where(d > 0, stock / d.where(d > 0, 1), np.where(stock > 0, np.inf, 0.0))
+    out["days_of_cover"] = np.where(
+        d > 0, stock / d.where(d > 0, 1), np.where(stock > 0, np.inf, 0.0)
+    )
     out["stock_value_cost"] = stock * out["unit_cost"]
     out["stock_value_retail"] = stock * out["unit_price"]
-    unknown = ~out["stock_known"].astype(bool) if "stock_known" in out \
+    unknown = (
+        ~out["stock_known"].astype(bool)
+        if "stock_known" in out
         else pd.Series(False, index=out.index)
+    )
     out.loc[unknown, ["days_of_cover", "stock_value_cost", "stock_value_retail"]] = np.nan
     price = out["unit_price"].where(out["unit_price"] > 0)
     out["margin_pct"] = ((out["unit_price"] - out["unit_cost"]) / price).fillna(0.0)

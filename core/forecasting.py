@@ -40,18 +40,30 @@ from scipy import stats
 from core.config import ForecastConfig
 
 ALPHAS = np.array([0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 0.9])
-HOLT_GRID = np.array([(a, b, p) for a in (0.1, 0.2, 0.3, 0.5, 0.7)
-                      for b in (0.05, 0.1, 0.2) for p in (0.8, 0.9, 0.98)])
+HOLT_GRID = np.array(
+    [
+        (a, b, p)
+        for a in (0.1, 0.2, 0.3, 0.5, 0.7)
+        for b in (0.05, 0.1, 0.2)
+        for p in (0.8, 0.9, 0.98)
+    ]
+)
 CROSTON_ALPHAS = np.array([0.05, 0.1, 0.15, 0.2, 0.3])
 
 ETS_MODELS = ("ses", "holt")
 INTERMITTENT_MODELS = ("croston", "sba")
-MODEL_NAMES = {"naive": "Naive (last 4 weeks)", "ses": "Exponential smoothing",
-               "holt": "Holt damped trend", "croston": "Croston", "sba": "Croston-SBA",
-               "none": "No forecast (no sales)"}
+MODEL_NAMES = {
+    "naive": "Naive (last 4 weeks)",
+    "ses": "Exponential smoothing",
+    "holt": "Holt damped trend",
+    "croston": "Croston",
+    "sba": "Croston-SBA",
+    "none": "No forecast (no sales)",
+}
 
 
 # --------------------------------------------------------------- models ----
+
 
 @dataclass
 class Fit:
@@ -69,7 +81,7 @@ class Fit:
         """Point forecasts for weeks 1..h ahead, never negative."""
         steps = np.arange(1, h + 1)
         if self.trend and self.phi:
-            damp = np.cumsum(self.phi ** steps) if self.phi != 1 else steps.astype(float)
+            damp = np.cumsum(self.phi**steps) if self.phi != 1 else steps.astype(float)
             out = self.level + damp * self.trend
         else:
             out = np.full(h, self.level)
@@ -90,7 +102,7 @@ def fit_naive(y: np.ndarray, weeks: int = 4) -> Fit:
     level = float(y[-weeks:].mean())
     if len(y) > weeks:
         c = np.concatenate([[0.0], np.cumsum(y)])
-        roll = (c[weeks:-1] - c[:-weeks - 1]) / weeks  # mean of the `weeks` before t
+        roll = (c[weeks:-1] - c[: -weeks - 1]) / weeks  # mean of the `weeks` before t
         errs = y[weeks:] - roll
         sigma = float(np.sqrt(np.mean(errs**2)))
     else:
@@ -113,8 +125,13 @@ def fit_ses(y: np.ndarray) -> Fit:
     """Simple exponential smoothing with alpha chosen by in-sample SSE."""
     level, sse = ses_path(y, ALPHAS)
     i = int(np.argmin(sse))
-    return Fit("ses", float(level[i]), alpha=float(ALPHAS[i]),
-               sigma=float(np.sqrt(sse[i] / len(y))), params={"alpha": float(ALPHAS[i])})
+    return Fit(
+        "ses",
+        float(level[i]),
+        alpha=float(ALPHAS[i]),
+        sigma=float(np.sqrt(sse[i] / len(y))),
+        params={"alpha": float(ALPHAS[i])},
+    )
 
 
 def fit_holt(y: np.ndarray) -> Fit:
@@ -122,7 +139,7 @@ def fit_holt(y: np.ndarray) -> Fit:
     a, b, p = HOLT_GRID[:, 0], HOLT_GRID[:, 1], HOLT_GRID[:, 2]
     level = np.full(len(HOLT_GRID), _init_level(y))
     k = min(4, len(y) // 2)
-    t0 = (y[k:2 * k].mean() - y[:k].mean()) / k if k else 0.0
+    t0 = (y[k : 2 * k].mean() - y[:k].mean()) / k if k else 0.0
     trend = np.full(len(HOLT_GRID), t0)
     sse = np.zeros(len(HOLT_GRID))
     for v in y:
@@ -133,9 +150,15 @@ def fit_holt(y: np.ndarray) -> Fit:
         trend = p * trend + a * b * e
         level = new_level
     i = int(np.argmin(sse))
-    return Fit("holt", float(level[i]), trend=float(trend[i]), phi=float(p[i]), alpha=float(a[i]),
-               sigma=float(np.sqrt(sse[i] / len(y))),
-               params={"alpha": float(a[i]), "beta": float(b[i]), "phi": float(p[i])})
+    return Fit(
+        "holt",
+        float(level[i]),
+        trend=float(trend[i]),
+        phi=float(p[i]),
+        alpha=float(a[i]),
+        sigma=float(np.sqrt(sse[i] / len(y))),
+        params={"alpha": float(a[i]), "beta": float(b[i]), "phi": float(p[i])},
+    )
 
 
 def croston_path(y: np.ndarray, alphas: np.ndarray, sba: bool) -> tuple[np.ndarray, np.ndarray]:
@@ -170,8 +193,13 @@ def fit_croston(y: np.ndarray, sba: bool = False) -> Fit:
     fc, sse = croston_path(y, CROSTON_ALPHAS, sba)
     i = int(np.argmin(sse))
     n_err = max(len(y) - int(np.argmax(y > 0)) - 1, 1)
-    return Fit("sba" if sba else "croston", float(fc[i]), alpha=float(CROSTON_ALPHAS[i]),
-               sigma=float(np.sqrt(sse[i] / n_err)), params={"alpha": float(CROSTON_ALPHAS[i])})
+    return Fit(
+        "sba" if sba else "croston",
+        float(fc[i]),
+        alpha=float(CROSTON_ALPHAS[i]),
+        sigma=float(np.sqrt(sse[i] / n_err)),
+        params={"alpha": float(CROSTON_ALPHAS[i])},
+    )
 
 
 def fit_model(name: str, y: np.ndarray, cfg: ForecastConfig) -> Fit:
@@ -188,6 +216,7 @@ def fit_model(name: str, y: np.ndarray, cfg: ForecastConfig) -> Fit:
 
 
 # ---------------------------------------------------------- evaluation ----
+
 
 def wape(actual: np.ndarray, forecast: np.ndarray) -> float:
     """Weighted absolute percentage error; NaN when nothing was sold."""
@@ -217,7 +246,7 @@ def choose_model(y: np.ndarray, models: tuple[str, ...], cfg: ForecastConfig) ->
         cut = len(y) - k * h
         if cut < cfg.min_weeks:
             continue
-        train, test = y[:cut], y[cut:cut + h]
+        train, test = y[:cut], y[cut : cut + h]
         actual_total += float(test.sum())
         used += 1
         for m in models:
@@ -251,6 +280,7 @@ def interval(mean: np.ndarray, var: np.ndarray, level: float) -> tuple[np.ndarra
 
 # --------------------------------------------------------------- driver ----
 
+
 @dataclass
 class ForecastResult:
     """Per-item summary, long-format forecasts and overall metrics."""
@@ -262,7 +292,7 @@ class ForecastResult:
 
 def _item_series(row: np.ndarray) -> np.ndarray:
     nz = np.flatnonzero(row > 0)
-    return row[int(nz[0]):] if len(nz) else row[:0]
+    return row[int(nz[0]) :] if len(nz) else row[:0]
 
 
 def forecast_items(
@@ -298,8 +328,13 @@ def forecast_items(
             rec.update(model="none", reason="No sales in the history used.")
         elif len(y) < cfg.min_weeks + HO:
             fit = fit_naive(y, cfg.naive_weeks)
-            rec.update(model="naive", reason=(f"Only {len(y)} weeks of history (need "
-                                              f"{cfg.min_weeks + HO}); using the recent average."))
+            rec.update(
+                model="naive",
+                reason=(
+                    f"Only {len(y)} weeks of history (need "
+                    f"{cfg.min_weeks + HO}); using the recent average."
+                ),
+            )
         else:
             train, hold = y[:-HO], y[-HO:]
             models = candidates_for(pattern)
@@ -318,25 +353,36 @@ def forecast_items(
             ho_cover += int(((hold >= lo) & (hold <= hi)).sum())
             ho_weeks += HO
             fit = fit_model(best, y, cfg)
-            rec.update(model=best, reason=(
-                f"{MODEL_NAMES[best]} had the lowest backtest error for this "
-                f"{pattern} item" + (f" (WAPE {scores[best]:.0%} vs naive {scores['naive']:.0%})."
-                                     if scores else ".")))
+            rec.update(
+                model=best,
+                reason=(
+                    f"{MODEL_NAMES[best]} had the lowest backtest error for this "
+                    f"{pattern} item"
+                    + (
+                        f" (WAPE {scores[best]:.0%} vs naive {scores['naive']:.0%})."
+                        if scores
+                        else "."
+                    )
+                ),
+            )
         mean = fit.predict(H)
         var = fit.variance(H)
         lo, hi = interval(mean, var, cfg.interval_level)
         first4 = mean[: min(4, H)]
         rec.update(
-            model_name=MODEL_NAMES[rec["model"]], params=fit.params,
+            model_name=MODEL_NAMES[rec["model"]],
+            params=fit.params,
             forecast_weekly=float(first4.mean()),
             forecast_daily=float(first4.mean() / 7),
             # Daily spread whose 7-day total matches the weekly one-step error variance.
             forecast_daily_std=float(np.sqrt(var[0] / 7)) if len(var) else 0.0,
             forecast_total=float(mean.sum()),
-            forecast_total_lo=float(interval(np.array([mean.sum()]), np.array([var.sum()]),
-                                             cfg.interval_level)[0][0]),
-            forecast_total_hi=float(interval(np.array([mean.sum()]), np.array([var.sum()]),
-                                             cfg.interval_level)[1][0]),
+            forecast_total_lo=float(
+                interval(np.array([mean.sum()]), np.array([var.sum()]), cfg.interval_level)[0][0]
+            ),
+            forecast_total_hi=float(
+                interval(np.array([mean.sum()]), np.array([var.sum()]), cfg.interval_level)[1][0]
+            ),
         )
         rec.setdefault("holdout_wape", np.nan)
         rec.setdefault("holdout_wape_naive", np.nan)
@@ -364,8 +410,9 @@ def forecast_items(
         # Among items where a model other than naive was chosen (naive vs naive is a tie).
         alt = summary[summary["holdout_wape"].notna() & (summary["model"] != "naive")]
         metrics["items_with_model"] = int(len(alt))
-        metrics["share_models_beating_naive"] = float(alt["beats_naive"].mean()) if len(alt) \
-            else np.nan
+        metrics["share_models_beating_naive"] = (
+            float(alt["beats_naive"].mean()) if len(alt) else np.nan
+        )
     return ForecastResult(summary=summary, forecasts=forecasts, metrics=metrics)
 
 
@@ -375,8 +422,10 @@ def metrics_text(m: dict) -> str:
         return "Not enough history to measure forecast accuracy yet."
     better = m["wape_model"] < m["wape_naive"]
     verdict = "better than" if better else "NOT better than"
-    return (f"On the last {m['holdout_weeks']} weeks (held back, never used to choose models), "
-            f"chosen models had {m['wape_model']:.1%} weighted error vs {m['wape_naive']:.1%} for "
-            f"the naive 4-week average: {verdict} the baseline. The "
-            f"{m['interval_level']:.0%} range contained {m['interval_coverage']:.0%} of actual "
-            f"weeks across {m['items_evaluated']} items.")
+    return (
+        f"On the last {m['holdout_weeks']} weeks (held back, never used to choose models), "
+        f"chosen models had {m['wape_model']:.1%} weighted error vs {m['wape_naive']:.1%} for "
+        f"the naive 4-week average: {verdict} the baseline. The "
+        f"{m['interval_level']:.0%} range contained {m['interval_coverage']:.0%} of actual "
+        f"weeks across {m['items_evaluated']} items."
+    )

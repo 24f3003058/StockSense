@@ -28,8 +28,9 @@ def test_flat_item_is_not_seasonal() -> None:
 
 def test_holi_spike_is_seasonal_and_off_season() -> None:
     u = np.full(52, 0.2)
-    u[_weeks_between("2026-02-12", "2026-03-08")] = [10, 25, 40, 30][: _weeks_between(
-        "2026-02-12", "2026-03-08").sum()]
+    u[_weeks_between("2026-02-12", "2026-03-08")] = [10, 25, 40, 30][
+        : _weeks_between("2026-02-12", "2026-03-08").sum()
+    ]
     r = _detect(holi=u).loc["holi"]
     assert r["seasonal"] and r["season_name"] == "Holi"
     assert r["season_status"] == "off_season"
@@ -100,6 +101,7 @@ def test_too_few_units_and_no_sales() -> None:
 def test_recent_rate_uses_last_two_weeks() -> None:
     u = np.zeros(52)
     u[-2:] = [7, 14]
-    r = detect_seasonality(pd.DataFrame([u], index=["x"], columns=WEEKS), AS_OF,
-                           SeasonConfig()).loc["x"]
+    r = detect_seasonality(
+        pd.DataFrame([u], index=["x"], columns=WEEKS), AS_OF, SeasonConfig()
+    ).loc["x"]
     assert r["recent_daily_rate"] == 21 / 14

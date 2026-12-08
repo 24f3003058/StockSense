@@ -36,14 +36,21 @@ def health_score(decided: pd.DataFrame) -> tuple[float, dict[str, float]]:
     total_value = value.sum()
     stuck = decided["health"].astype(str).isin(["Dead", "Slow"])
     moving_share = 1 - value[stuck].sum() / total_value if total_value > 0 else 1.0
-    rev = decided["revenue_window"].astype(float) if "revenue_window" in decided \
+    rev = (
+        decided["revenue_window"].astype(float)
+        if "revenue_window" in decided
         else decided["revenue_total"].astype(float)
+    )
     total_rev = rev.sum()
     risky = decided["stockout_prob"].astype(float) >= RISK_CUTOFF
     available_share = 1 - rev[risky].sum() / total_rev if total_rev > 0 else 1.0
-    score = 100 * (HEALTH_WEIGHT_STOCK * moving_share + HEALTH_WEIGHT_AVAILABILITY * available_share)
-    return float(round(score, 1)), {"moving_stock_share": float(moving_share),
-                                    "available_revenue_share": float(available_share)}
+    score = 100 * (
+        HEALTH_WEIGHT_STOCK * moving_share + HEALTH_WEIGHT_AVAILABILITY * available_share
+    )
+    return float(round(score, 1)), {
+        "moving_stock_share": float(moving_share),
+        "available_revenue_share": float(available_share),
+    }
 
 
 def build_report(decided: pd.DataFrame, forecast_metrics: dict | None = None) -> dict[str, Any]:
@@ -52,14 +59,18 @@ def build_report(decided: pd.DataFrame, forecast_metrics: dict | None = None) ->
     action = decided["action"]
     score, parts = health_score(decided)
     by_health = {
-        h: {"items": int((health == h).sum()),
-            "stock_value_cost": float(decided.loc[health == h, "stock_value_cost"].sum())}
+        h: {
+            "items": int((health == h).sum()),
+            "stock_value_cost": float(decided.loc[health == h, "stock_value_cost"].sum()),
+        }
         for h in HEALTH_ORDER
     }
     by_action = {
-        a: {"items": int((action == a).sum()),
+        a: {
+            "items": int((action == a).sum()),
             "impact_value": float(decided.loc[action == a, "impact_value"].sum()),
-            "cash_needed": float(decided.loc[action == a, "cash_needed"].sum())}
+            "cash_needed": float(decided.loc[action == a, "cash_needed"].sum()),
+        }
         for a in ACTIONS
     }
     recover = action.isin(["Discount", "Liquidate"])
@@ -85,9 +96,17 @@ def build_report(decided: pd.DataFrame, forecast_metrics: dict | None = None) ->
     }
     if not known:
         # Without a stock count these would be fabricated zeros; say "unknown" instead.
-        for k in ("stock_value_cost", "capital_blocked_dead", "capital_blocked_slow",
-                  "revenue_at_risk", "recoverable_cash", "cash_for_reorders", "items_at_risk",
-                  "health_score", "health_components"):
+        for k in (
+            "stock_value_cost",
+            "capital_blocked_dead",
+            "capital_blocked_slow",
+            "revenue_at_risk",
+            "recoverable_cash",
+            "cash_for_reorders",
+            "items_at_risk",
+            "health_score",
+            "health_components",
+        ):
             report[k] = None
         for h in by_health.values():
             h["stock_value_cost"] = None

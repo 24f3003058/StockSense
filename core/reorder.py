@@ -36,20 +36,26 @@ def z_from_service_level(service_level: float) -> float:
     return float(stats.norm.ppf(service_level))
 
 
-def safety_stock(z: float, sigma_daily: float | np.ndarray,
-                 lead_time_days: float | np.ndarray) -> float | np.ndarray:
+def safety_stock(
+    z: float, sigma_daily: float | np.ndarray, lead_time_days: float | np.ndarray
+) -> float | np.ndarray:
     """Safety stock = z * sigma_daily * sqrt(lead time)."""
     return z * np.asarray(sigma_daily, float) * np.sqrt(np.clip(lead_time_days, 0, None))
 
 
-def reorder_point(daily_demand: float | np.ndarray, lead_time_days: float | np.ndarray,
-                  safety: float | np.ndarray) -> float | np.ndarray:
+def reorder_point(
+    daily_demand: float | np.ndarray, lead_time_days: float | np.ndarray, safety: float | np.ndarray
+) -> float | np.ndarray:
     """Reorder point = demand during lead time + safety stock."""
     return np.asarray(daily_demand, float) * np.asarray(lead_time_days, float) + safety
 
 
-def eoq(annual_demand: float | np.ndarray, ordering_cost: float, unit_cost: float | np.ndarray,
-        holding_rate: float) -> float | np.ndarray:
+def eoq(
+    annual_demand: float | np.ndarray,
+    ordering_cost: float,
+    unit_cost: float | np.ndarray,
+    holding_rate: float,
+) -> float | np.ndarray:
     """Economic order quantity; 0 when there is no demand or no holding cost."""
     d = np.asarray(annual_demand, float)
     h = holding_rate * np.asarray(unit_cost, float)
@@ -58,13 +64,19 @@ def eoq(annual_demand: float | np.ndarray, ordering_cost: float, unit_cost: floa
     return np.where((d > 0) & (h > 0), q, 0.0)
 
 
-def stockout_probability(stock: float | np.ndarray, daily_demand: float | np.ndarray,
-                         sigma_daily: float | np.ndarray,
-                         horizon_days: float | np.ndarray) -> np.ndarray:
+def stockout_probability(
+    stock: float | np.ndarray,
+    daily_demand: float | np.ndarray,
+    sigma_daily: float | np.ndarray,
+    horizon_days: float | np.ndarray,
+) -> np.ndarray:
     """P(units demanded within ``horizon_days`` exceed ``stock``), in [0, 1]."""
     stock, d, s, h = np.broadcast_arrays(
-        np.asarray(stock, float), np.asarray(daily_demand, float),
-        np.asarray(sigma_daily, float), np.asarray(horizon_days, float))
+        np.asarray(stock, float),
+        np.asarray(daily_demand, float),
+        np.asarray(sigma_daily, float),
+        np.asarray(horizon_days, float),
+    )
     mean = np.clip(d * h, 0, None)
     var = np.clip(s, 0, None) ** 2 * np.clip(h, 0, None)
     k = np.floor(np.clip(stock, 0, None))  # stock-out when demand >= k + 1
@@ -80,17 +92,23 @@ def stockout_probability(stock: float | np.ndarray, daily_demand: float | np.nda
     return np.clip(prob, 0.0, 1.0)
 
 
-def expected_shortfall(stock: float | np.ndarray, daily_demand: float | np.ndarray,
-                       sigma_daily: float | np.ndarray,
-                       horizon_days: float | np.ndarray) -> np.ndarray:
+def expected_shortfall(
+    stock: float | np.ndarray,
+    daily_demand: float | np.ndarray,
+    sigma_daily: float | np.ndarray,
+    horizon_days: float | np.ndarray,
+) -> np.ndarray:
     """Expected units demanded but not available within the horizon, E[max(D - stock, 0)].
 
     Uses the same Poisson / negative-binomial demand model as
     :func:`stockout_probability`, via E[max(D - s, 0)] = E[D] - sum_{j<s} P(D > j).
     """
     stock, d, s, h = np.broadcast_arrays(
-        np.asarray(stock, float), np.asarray(daily_demand, float),
-        np.asarray(sigma_daily, float), np.asarray(horizon_days, float))
+        np.asarray(stock, float),
+        np.asarray(daily_demand, float),
+        np.asarray(sigma_daily, float),
+        np.asarray(horizon_days, float),
+    )
     flat = [a.ravel() for a in (stock, d, s, h)]
     out = np.zeros(flat[0].shape, float)
     for i, (st, di, si, hi) in enumerate(zip(*flat)):
@@ -151,8 +169,11 @@ def reorder_plan(
     d = out[demand_col].astype(float).clip(lower=0).to_numpy()
     s = out[sigma_col].astype(float).clip(lower=0).fillna(0).to_numpy()
     lt = out["lead_time_days"].astype(float).clip(lower=0).to_numpy()
-    known = out["stock_known"].astype(bool).to_numpy() if "stock_known" in out \
+    known = (
+        out["stock_known"].astype(bool).to_numpy()
+        if "stock_known" in out
         else np.ones(len(out), dtype=bool)
+    )
     stock = np.nan_to_num(out["stock_on_hand"].astype(float).clip(lower=0).to_numpy())
     cost = out["unit_cost"].astype(float).to_numpy()
 
@@ -183,18 +204,21 @@ def reorder_plan(
     out["days_until_stockout"] = np.where(known, days_until_stockout(stock, d), nan)
     out["risk_horizon_days"] = horizon
     out["stockout_prob"] = prob
-    out["risk_text"] = [risk_text(p, h) if k else "Stock-out risk unknown (no stock count)"
-                        for p, h, k in zip(prob, horizon, known)]
+    out["risk_text"] = [
+        risk_text(p, h) if k else "Stock-out risk unknown (no stock count)"
+        for p, h, k in zip(prob, horizon, known)
+    ]
     reasons = []
     for i in range(len(out)):
         if not known[i]:
             reasons.append(
-                "No stock count provided. Keep at least {:,.0f} units (reorder point: "
-                "{:.2f}/day x {:.0f} days lead time + {:,.1f} safety stock); if you have fewer, "
-                "order up to {:,.0f} to cover lead time + {} days.".format(
-                    np.ceil(rop[i]), d[i], lt[i], ss[i], np.ceil(up_to[i]),
-                    cfg.target_cover_days) if d[i] > 0 else
-                "No recent demand, so no reorder.")
+                f"No stock count provided. Keep at least {np.ceil(rop[i]):,.0f} units "
+                f"(reorder point: {d[i]:.2f}/day x {lt[i]:.0f} days lead time + "
+                f"{ss[i]:,.1f} safety stock); if you have fewer, order up to "
+                f"{np.ceil(up_to[i]):,.0f} to cover lead time + {cfg.target_cover_days} days."
+                if d[i] > 0
+                else "No recent demand, so no reorder."
+            )
         elif d[i] <= 0:
             reasons.append("No recent demand, so no reorder.")
         elif need[i]:
@@ -202,12 +226,15 @@ def reorder_plan(
                 f"Stock {stock[i]:,.0f} is at or below the reorder point {rop[i]:,.1f} "
                 f"({d[i]:.2f}/day x {lt[i]:.0f} days lead time + {ss[i]:,.1f} safety stock). "
                 f"Order {qty[i]:,.0f} to cover lead time + {cfg.target_cover_days} days."
-                if cfg.order_method == "cover" else
-                f"Stock {stock[i]:,.0f} is at or below the reorder point {rop[i]:,.1f}. "
-                f"Order {qty[i]:,.0f} (economic order quantity {q_eoq[i]:,.0f}).")
+                if cfg.order_method == "cover"
+                else f"Stock {stock[i]:,.0f} is at or below the reorder point {rop[i]:,.1f}. "
+                f"Order {qty[i]:,.0f} (economic order quantity {q_eoq[i]:,.0f})."
+            )
         else:
-            reasons.append(f"Stock {stock[i]:,.0f} is above the reorder point {rop[i]:,.1f}; "
-                           f"lasts about {stock[i] / d[i]:,.0f} days.")
+            reasons.append(
+                f"Stock {stock[i]:,.0f} is above the reorder point {rop[i]:,.1f}; "
+                f"lasts about {stock[i] / d[i]:,.0f} days."
+            )
     out["reorder_reason"] = reasons
     return out
 
@@ -215,7 +242,9 @@ def reorder_plan(
 def explain_formula(service_level: float) -> str:
     """One-paragraph formula statement for the UI's assumptions panel."""
     z = z_from_service_level(service_level)
-    return (f"Safety stock = z x daily variation x sqrt(lead time), with z = {z:.3f} for a "
-            f"{service_level:.0%} service level. Reorder point = daily demand x lead time + "
-            "safety stock. Stock-out chance uses a count model of demand (Poisson or "
-            "negative binomial) matched to the measured average and variation.")
+    return (
+        f"Safety stock = z x daily variation x sqrt(lead time), with z = {z:.3f} for a "
+        f"{service_level:.0%} service level. Reorder point = daily demand x lead time + "
+        "safety stock. Stock-out chance uses a count model of demand (Poisson or "
+        "negative binomial) matched to the measured average and variation."
+    )
