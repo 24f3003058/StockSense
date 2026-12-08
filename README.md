@@ -4,6 +4,11 @@
 
 Vertical: **Industry / Business** (inventory management, predictive analytics, decision-making).
 
+## Run the app
+```bash
+streamlit run app.py        # opens with the synthetic demo shop loaded
+```
+
 ## Run tests
 ```bash
 python -m venv .venv && .venv/Scripts/activate   # or source .venv/bin/activate

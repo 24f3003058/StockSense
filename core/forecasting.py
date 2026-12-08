@@ -376,7 +376,7 @@ def metrics_text(m: dict) -> str:
     better = m["wape_model"] < m["wape_naive"]
     verdict = "better than" if better else "NOT better than"
     return (f"On the last {m['holdout_weeks']} weeks (held back, never used to choose models), "
-            f"chosen models had {m['wape_model']:.0%} weighted error vs {m['wape_naive']:.0%} for "
+            f"chosen models had {m['wape_model']:.1%} weighted error vs {m['wape_naive']:.1%} for "
             f"the naive 4-week average: {verdict} the baseline. The "
             f"{m['interval_level']:.0%} range contained {m['interval_coverage']:.0%} of actual "
             f"weeks across {m['items_evaluated']} items.")
