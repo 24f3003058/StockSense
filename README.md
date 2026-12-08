@@ -2,6 +2,8 @@
 
 > Work in progress. Full documentation arrives with the final build step.
 
+**Live demo:** https://stocksense-demo.streamlit.app/ (opens with a synthetic demo shop; no setup or keys needed)
+
 Vertical: **Industry / Business** (inventory management, predictive analytics, decision-making).
 
 ## Run the app
