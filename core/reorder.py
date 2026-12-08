@@ -70,7 +70,7 @@ def stockout_probability(stock: float | np.ndarray, daily_demand: float | np.nda
     k = np.floor(np.clip(stock, 0, None))  # stock-out when demand >= k + 1
     prob = np.zeros(mean.shape, float)
     pos = mean > 0
-    pois = pos & (var <= mean)
+    pois = pos & (var <= mean * (1 + 1e-9))  # tolerance: float noise must not pick NB
     prob[pois] = stats.poisson.sf(k[pois], mean[pois])
     nb = pos & ~pois
     if nb.any():
@@ -78,6 +78,36 @@ def stockout_probability(stock: float | np.ndarray, daily_demand: float | np.nda
         p = r / (r + mean[nb])
         prob[nb] = stats.nbinom.sf(k[nb], r, p)
     return np.clip(prob, 0.0, 1.0)
+
+
+def expected_shortfall(stock: float | np.ndarray, daily_demand: float | np.ndarray,
+                       sigma_daily: float | np.ndarray,
+                       horizon_days: float | np.ndarray) -> np.ndarray:
+    """Expected units demanded but not available within the horizon, E[max(D - stock, 0)].
+
+    Uses the same Poisson / negative-binomial demand model as
+    :func:`stockout_probability`, via E[max(D - s, 0)] = E[D] - sum_{j<s} P(D > j).
+    """
+    stock, d, s, h = np.broadcast_arrays(
+        np.asarray(stock, float), np.asarray(daily_demand, float),
+        np.asarray(sigma_daily, float), np.asarray(horizon_days, float))
+    flat = [a.ravel() for a in (stock, d, s, h)]
+    out = np.zeros(flat[0].shape, float)
+    for i, (st, di, si, hi) in enumerate(zip(*flat)):
+        mean = max(di * hi, 0.0)
+        if mean <= 0:
+            continue
+        var = max(si, 0.0) ** 2 * max(hi, 0.0)
+        k = int(np.floor(max(st, 0.0)))
+        if var <= mean * (1 + 1e-9):
+            dist = stats.poisson(mean)
+        else:
+            r = mean**2 / (var - mean)
+            dist = stats.nbinom(r, r / (r + mean))
+        # E[min(D, k)] = sum_{j<k} P(D > j); terms beyond a far quantile are ~0.
+        n_terms = min(k, int(dist.ppf(1 - 1e-9)) + 1)
+        out[i] = max(mean - float(dist.sf(np.arange(n_terms)).sum()), 0.0)
+    return out.reshape(stock.shape)
 
 
 def days_until_stockout(stock: float | np.ndarray, daily_demand: float | np.ndarray) -> np.ndarray:

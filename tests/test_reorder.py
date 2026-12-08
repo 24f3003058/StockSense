@@ -141,3 +141,20 @@ def test_sample_plan(sample_features: pd.DataFrame) -> None:  # noqa: F811
     assert r["needs_reorder"].sum() > 0
     assert (r.loc[r["health"] == "Dead", "suggested_order_qty"] == 0).all()
     assert r["stockout_prob"].between(0, 1).all()
+
+
+def test_expected_shortfall() -> None:
+    from core.reorder import expected_shortfall
+    # No stock: every unit demanded is short.
+    assert expected_shortfall(0, 2.0, math.sqrt(2.0), 5) == pytest.approx(10.0)
+    # Huge stock: nothing short; no demand: nothing short.
+    assert expected_shortfall(1_000, 2.0, 2.0, 5) == pytest.approx(0.0, abs=1e-9)
+    assert expected_shortfall(5, 0.0, 0.0, 5) == 0.0
+    # Poisson check against a direct sum of (k - s) * P(k).
+    mean, s = 6.0, 4
+    k = np.arange(0, 200)
+    direct = float(((k - s).clip(min=0) * stats.poisson.pmf(k, mean)).sum())
+    assert expected_shortfall(s, mean / 3, math.sqrt(mean / 3), 3) == pytest.approx(direct)
+    # Vectorised and decreasing in stock.
+    out = expected_shortfall(np.arange(10), 1.0, 2.0, 7)
+    assert out.shape == (10,) and np.all(np.diff(out) < 0)

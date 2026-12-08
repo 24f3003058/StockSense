@@ -70,7 +70,7 @@ class ClassificationConfig:
     dead_after_days: int = 90
     # No sale for this many days, or more stock cover than slow_cover_days -> Slow.
     slow_after_days: int = 45
-    slow_cover_days: float = 180.0
+    slow_cover_days: float = 120.0
     # Among items still selling, the top share by sales speed -> Fast.
     fast_top_share: float = 0.20
     # ABC: cumulative revenue share boundaries (A up to 80 %, B up to 95 %).
@@ -98,6 +98,41 @@ class ReorderConfig:
 
 
 @dataclass(frozen=True)
+class ActionConfig:
+    """Rules and stated assumptions of the action engine."""
+
+    # Dead items unsold this long (or never sold) are liquidated rather than discounted.
+    liquidate_after_days: int = 180
+    # Discount steps tried in order (shares of selling price).
+    discount_steps: tuple[float, ...] = (0.10, 0.20, 0.30, 0.40, 0.50)
+    # Lowest allowed discounted price = cost x (1 + floor). Slow items keep a margin;
+    # dead items may go down to cost.
+    slow_margin_floor: float = 0.10
+    dead_margin_floor: float = 0.00
+    # ASSUMPTION: price elasticity of demand. Speed multiplies by (1 - discount)^-elasticity,
+    # so 20 % off with elasticity 2 sells about 1.56x faster.
+    price_elasticity: float = 2.0
+    # Days a clearance has to work, and the share of stock it should clear.
+    clearance_window_days: int = 60
+    target_sell_through: float = 0.80
+    # A dead-stock markdown must be expected to clear at least this share of stock in the
+    # window; otherwise it only delays liquidation while capital stays tied up.
+    min_clearance_share: float = 0.25
+    # ASSUMPTION: a discounted dead item sells at this share of its old average speed.
+    revival_share: float = 0.25
+    # ASSUMPTION: bulk liquidation to a clearance buyer recovers this share of cost.
+    liquidation_recovery: float = 0.60
+    # Off-season stock is held for next season when that is cheaper than marking it down
+    # and the season starts within this many days.
+    max_season_hold_days: int = 300
+    # Recent 13 weeks at or below this share of the 13 before -> stop buying.
+    stop_trend_ratio: float = 0.50
+    # Bundle a slow item with a fast seller costing at least price / ratio, at this pair discount.
+    bundle_price_ratio: float = 0.75
+    bundle_discount: float = 0.10
+
+
+@dataclass(frozen=True)
 class PipelineConfig:
     """Top-level configuration passed to ``run_pipeline``."""
 
@@ -107,6 +142,7 @@ class PipelineConfig:
     features: FeatureConfig = field(default_factory=FeatureConfig)
     classification: ClassificationConfig = field(default_factory=ClassificationConfig)
     reorder: ReorderConfig = field(default_factory=ReorderConfig)
+    actions: ActionConfig = field(default_factory=ActionConfig)
 
     def to_dict(self) -> dict[str, Any]:
         """Return a JSON-serialisable view (used for run history)."""
