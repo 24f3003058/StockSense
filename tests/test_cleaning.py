@@ -60,6 +60,16 @@ def test_stock_and_sold_qty_are_not_confused() -> None:
     assert cm.mapping["Closing Stock Qty"] == "stock_on_hand"
 
 
+def test_uci_online_retail_headers() -> None:
+    """Headers of the public UCI Online Retail II export: StockCode is the item code."""
+    cm = map_columns(["Invoice", "StockCode", "Description", "Quantity", "InvoiceDate",
+                      "Price", "Customer ID", "Country"])
+    assert cm.mapping["StockCode"] == "sku"
+    assert cm.mapping["Description"] == "product_name"
+    assert cm.mapping["InvoiceDate"] == "date"
+    assert "stock_on_hand" not in cm.mapping.values()
+
+
 def test_unrelated_headers_are_left_unmapped() -> None:
     assert map_columns(["Remarks", "Salesman", "GSTIN"]).mapping == {}
 
