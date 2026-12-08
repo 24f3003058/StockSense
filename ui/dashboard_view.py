@@ -13,62 +13,102 @@ from ui.common import (
     current_config,
     ensure_result,
     export_files,
+    money,
     no_results_yet,
-    synthetic_banner,
+    page_header,
+    section,
 )
 
+ACTION_ICON = {"Reorder": "🛒", "Hold": "⏸️", "Discount": "🏷️", "Bundle": "🎁",
+               "Liquidate": "💸", "Stop buying": "⛔"}
 ACTION_FIGURE = {
     "Reorder": "sales at risk without the order", "Hold": "saved by not marking down",
     "Discount": "expected cash back", "Bundle": "capital tied up",
     "Liquidate": "expected cash back", "Stop buying": "purchase avoided",
 }
-
 ACTION_HELP = {
     "Reorder": "Stock will run short before the next delivery.",
     "Hold": "Nothing to do now (or keep for next season).",
-    "Discount": "Mark down to turn slow/dead stock into cash.",
+    "Discount": "Mark down to turn slow or dead stock into cash.",
     "Bundle": "Pair with a fast seller to move it without a shop-wide discount.",
-    "Liquidate": "Sell the lot in bulk/clearance and stop reordering.",
+    "Liquidate": "Sell the lot in bulk or at clearance and stop reordering.",
     "Stop buying": "Demand has gone; do not reorder.",
 }
 
 
-def render() -> None:
-    result = ensure_result()
-    st.subheader("Money dashboard")
-    synthetic_banner()
-    if no_results_yet(result):
-        return
-    d: pd.DataFrame = result.outputs["decided"]
-    rep = result.report
-    st.caption(f"Data up to {rep['as_of']} · {rep['items']} products · stock at cost "
-               f"{inr(rep['stock_value_cost'])}")
-
+def _kpis(rep: dict) -> None:
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Cash stuck in dead stock", inr(rep["capital_blocked_dead"]),
+    c1.metric("Cash stuck in dead stock", inr(rep["capital_blocked_dead"]), border=True,
               help="Stock at cost of items with no sale for 90+ days (or never sold).")
-    c2.metric("Sales at risk from stock-outs", inr(rep["revenue_at_risk"]),
-              help="Expected demand you cannot serve in the next lead time + 30 days unless "
-                   "you reorder (forecast-based).")
-    c3.metric("Cash you can recover", inr(rep["recoverable_cash"]),
-              help="Expected cash from the recommended discounts and liquidations "
-                   "(uses the stated elasticity and liquidation assumptions).")
-    c4.metric("Inventory health", f"{rep['health_score']:.0f} / 100",
+    c2.metric("Sales at risk from stock-outs", inr(rep["revenue_at_risk"]), border=True,
+              help="Forecast demand you cannot serve in the next lead time + 30 days unless "
+                   "you reorder.")
+    c3.metric("Cash you can recover", inr(rep["recoverable_cash"]), border=True,
+              help="Expected cash from the recommended discounts and liquidations (uses the "
+                   "stated elasticity and liquidation assumptions).")
+    c4.metric("Inventory health", f"{rep['health_score']:.0f} / 100", border=True,
               help="60% share of stock value that is moving + 40% share of revenue from items "
                    "with under 50% stock-out risk.")
-    st.caption(f"Reorders recommended need {inr(rep['cash_for_reorders'])} of cash. "
-               f"{rep['items_at_risk']} items have a 50%+ chance of running out before the "
-               "next delivery.")
+    st.caption(f"Recommended reorders need **{inr(rep['cash_for_reorders'])}** of cash · "
+               f"**{rep['items_at_risk']}** items have a 50%+ chance of running out before the "
+               f"next delivery · total stock at cost {inr(rep['stock_value_cost'])}.")
 
-    left, right = st.columns([1.1, 1])
-    with left:
-        st.markdown("**Where your stock money sits** (stock at cost, by health)")
+
+def _money_where(rep: dict) -> None:
+    with st.container(border=True):
+        section("Where your stock money sits", "Stock at cost, by how fast it sells")
         bh = rep["by_health"]
         st.plotly_chart(hbar_money(
             HEALTH_ORDER, [bh[h]["stock_value_cost"] for h in HEALTH_ORDER],
-            [f"{bh[h]['items']} items" for h in HEALTH_ORDER]),
+            [f"{bh[h]['items']} items" for h in HEALTH_ORDER], height=232),
             width="stretch", config={"displayModeBar": False})
-        st.markdown("**Products by revenue (ABC) and predictability (XYZ)**")
+        st.caption("Dead = no sale in 90+ days · Slow = no sale in 45+ days or 4+ months of stock.")
+
+
+def _action_plan(rep: dict) -> None:
+    with st.container(border=True):
+        section("Action plan", "One action per product, each with a reason")
+        ba = rep["by_action"]
+        plan = pd.DataFrame({
+            "Action": [f"{ACTION_ICON[a]} {a}" for a in ACTIONS],
+            "Items": [ba[a]["items"] for a in ACTIONS],
+            "Money involved": [money(ba[a]["impact_value"]) for a in ACTIONS],
+            "What the figure is": [ACTION_FIGURE[a] for a in ACTIONS],
+        })
+        st.dataframe(plan, hide_index=True, width="stretch", column_config={
+            "Action": st.column_config.TextColumn(
+                help=" · ".join(f"{a}: {h}" for a, h in ACTION_HELP.items())),
+            "Items": st.column_config.NumberColumn(width="small"),
+        })
+
+
+def _do_first(d: pd.DataFrame) -> None:
+    with st.container(border=True):
+        section("Do these first", "Ranked by sales protected or cash recovered. The Products "
+                                  "page shows the full reasoning for each.")
+        top = d[d["impact_type"].isin(PRIORITY_IMPACTS)] \
+            .sort_values("impact_value", ascending=False).head(8)
+        st.dataframe(pd.DataFrame({
+            "Product": top["product_name"].astype(str),
+            "Action": [f"{ACTION_ICON.get(a, '')} {lab}"
+                       for a, lab in zip(top["action"], top["action_label"])],
+            "Money": [inr(v) for v in top["impact_value"]],
+            "Meaning": [IMPACT_LABELS[t] for t in top["impact_type"]],
+            "Why": top["reason"],
+        }), hide_index=True, width="stretch", column_config={
+            "Product": st.column_config.TextColumn(width="medium"),
+            "Action": st.column_config.TextColumn(width="small"),
+            "Money": st.column_config.TextColumn(width="small"),
+            "Meaning": st.column_config.TextColumn(width="small"),
+            "Why": st.column_config.TextColumn(width="large"),
+        })
+
+
+def _analysis(d: pd.DataFrame, rep: dict) -> None:
+    left, right = st.columns(2)
+    with left, st.container(border=True):
+        section("Products by revenue and predictability",
+                "ABC = share of revenue (A = top 80%) · XYZ = how steady weekly sales are")
         counts = pd.crosstab(d["abc"], d["xyz"]).reindex(index=list("ABC"), columns=list("XYZ"),
                                                          fill_value=0)
         values = d.pivot_table(index="abc", columns="xyz", values="stock_value_cost",
@@ -76,50 +116,64 @@ def render() -> None:
             .fillna(0)
         st.plotly_chart(abc_xyz_heatmap(counts, values), width="stretch",
                         config={"displayModeBar": False})
-        st.caption("AX items sell a lot and steadily: never let them run out. CZ items earn "
-                   "little and are erratic: keep stock thin.")
-    with right:
-        st.markdown("**Action plan**")
-        ba = rep["by_action"]
-        plan = pd.DataFrame({
-            "Action": list(ACTIONS),
-            "Items": [ba[a]["items"] for a in ACTIONS],
-            "Money involved": [inr(ba[a]["impact_value"]) if ba[a]["impact_value"] else "-"
-                               for a in ACTIONS],
-            "What that figure is": [ACTION_FIGURE[a] for a in ACTIONS],
-            "Cash needed": [inr(ba[a]["cash_needed"]) if ba[a]["cash_needed"] else "-"
-                            for a in ACTIONS],
-        })
-        st.dataframe(plan, hide_index=True, width="stretch", column_config={
-            "Action": st.column_config.TextColumn(
-                help="; ".join(f"{a}: {h}" for a, h in ACTION_HELP.items()))})
-        st.markdown("**Do these first** (most sales protected or cash recovered)")
-        top = d[d["impact_type"].isin(PRIORITY_IMPACTS)]             .sort_values("impact_value", ascending=False).head(8)
-        st.dataframe(pd.DataFrame({
-            "Product": top["product_name"].astype(str),
-            "Action": top["action_label"],
-            "Money": [f"{inr(v)} {IMPACT_LABELS[t].lower()}"
-                      for v, t in zip(top["impact_value"], top["impact_type"])],
-            "Why": top["reason"],
-        }), hide_index=True, width="stretch",
-            column_config={"Why": st.column_config.TextColumn(width="large")})
+        st.caption("AX items sell a lot and steadily: never let them run out. CZ items earn little "
+                   "and are erratic: keep stock thin.")
+    with right, st.container(border=True):
+        section("Forecast accuracy", "Measured on the last 8 weeks, which the models never saw")
+        m = rep.get("forecast", {})
+        if m.get("items_evaluated"):
+            a, b = st.columns(2)
+            a.metric("Chosen models' error", f"{m['wape_model']:.1%}",
+                     help="WAPE: total absolute error / total units sold, on held-back weeks.")
+            b.metric("Simple baseline's error", f"{m['wape_naive']:.1%}",
+                     help="Average of the last 4 weeks, used as the yardstick.")
+            a.metric("Weeks inside the 80% range", f"{m['interval_coverage']:.0%}",
+                     help="Share of held-back weeks whose actual sales fell in the forecast range.")
+            b.metric("Products measured", f"{m['items_evaluated']}")
+            if m["wape_model"] < m["wape_naive"]:
+                st.success("The chosen models beat the simple baseline (lower error).")
+            else:
+                st.warning("The models did not beat the simple baseline; treat forecasts "
+                           "with caution.")
+            if m.get("models_used"):
+                st.caption("Models chosen: " + ", ".join(
+                    f"{k} ({v})" for k, v in sorted(m["models_used"].items(),
+                                                    key=lambda kv: -kv[1])))
+        else:
+            st.info(rep.get("forecast_text") or "Not enough history to measure accuracy.")
 
-    st.markdown("**Forecast accuracy (measured, not claimed)**")
-    st.info(rep.get("forecast_text") or "Not measured.")
-    m = rep.get("forecast", {})
-    if m.get("models_used"):
-        st.caption("Models chosen per product: " + ", ".join(
-            f"{k} {v}" for k, v in sorted(m["models_used"].items(), key=lambda kv: -kv[1])))
 
-    st.divider()
+def _downloads(result, rep: dict) -> None:
     demo = st.session_state.get("is_demo", True)
     xlsx, csv = export_files(result.fingerprint, demo, result, current_config())
-    e1, e2, _ = st.columns([1, 1, 2])
-    e1.download_button("Download action plan (Excel)", xlsx,
-                       file_name=f"stocksense_action_plan_{rep['as_of']}.xlsx",
-                       mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                       width="stretch")
-    e2.download_button("Download action plan (CSV)", csv,
-                       file_name=f"stocksense_action_plan_{rep['as_of']}.csv", mime="text/csv",
-                       width="stretch")
-    st.caption("Exports are drafts for you to review. Nothing is ever sent automatically.")
+    with st.container(border=True):
+        section("Take the plan with you", "Drafts for you to review. Nothing is ever ordered "
+                                          "or sent automatically.")
+        e1, e2, _ = st.columns([1, 1, 2])
+        e1.download_button("Action plan (Excel)", xlsx, icon=":material/download:",
+                           file_name=f"stocksense_action_plan_{rep['as_of']}.xlsx",
+                           mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                           width="stretch", type="primary")
+        e2.download_button("Action plan (CSV)", csv, icon=":material/download:",
+                           file_name=f"stocksense_action_plan_{rep['as_of']}.csv", mime="text/csv",
+                           width="stretch")
+
+
+def render() -> None:
+    result = ensure_result()
+    page_header("Money dashboard", "Where your cash is stuck, what is about to run out, and "
+                                   "what to do about it.")
+    if no_results_yet(result):
+        return
+    d: pd.DataFrame = result.outputs["decided"]
+    rep = result.report
+
+    _kpis(rep)
+    left, right = st.columns([1, 1.05])
+    with left:
+        _money_where(rep)
+    with right:
+        _action_plan(rep)
+    _do_first(d)
+    _analysis(d, rep)
+    _downloads(result, rep)

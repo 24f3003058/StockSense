@@ -52,16 +52,17 @@ def test_products_filters_and_detail() -> None:
 def test_pipeline_screen() -> None:
     at = _page("pipeline_view").run()
     _clean(at)
-    assert any(h.value == "Run history" for h in at.subheader)
+    assert any("Run history" in m.value for m in at.markdown)
 
 
 def test_data_screen_mapping_form() -> None:
     at = _page("data_view").run()
     _clean(at)
-    at.button[0].click().run()
+    apply = lambda: next(b for b in at.button if b.label.startswith("Apply mapping"))  # noqa: E731
+    apply().click().run()
     assert any("updated" in s.value for s in at.success)
     at.selectbox[0].set_value("Qty Sold")  # date and quantity from the same column
-    at.button[0].click().run()
+    apply().click().run()
     assert any("one field only" in e.value for e in at.error)
 
 

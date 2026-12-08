@@ -10,7 +10,7 @@ from core.actions import ACTIONS, IMPACT_LABELS
 from core.classification import HEALTH_ORDER
 from core.formatting import inr
 from ui.charts import history_forecast
-from ui.common import ensure_result, no_results_yet, synthetic_banner
+from ui.common import ensure_result, no_results_yet, page_header, section
 
 
 def _filters(d: pd.DataFrame) -> pd.DataFrame:
@@ -66,18 +66,20 @@ def _detail(row: pd.Series, result) -> None:
                + (" (estimated)" if bool(row.get("cost_estimated")) else "")
                + f" · lead time {row['lead_time_days']:.0f} days")
 
-    st.success(f"**{row['action_label']}** — {row['reason']}")
-    if row.get("impact_text"):
-        st.caption(row["impact_text"])
+    st.success(f"**Recommended: {row['action_label']}** — {row['reason']}"
+               + (f"\n\n{row['impact_text']}" if row.get("impact_text") else ""))
 
     k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric("Health", str(row["health"]))
-    k2.metric("Class", f"{row['abc']}{row['xyz']}")
-    k3.metric("In stock", f"{row['stock_on_hand']:,.0f}")
+    k1.metric("Health", str(row["health"]), border=True)
+    k2.metric("Class", f"{row['abc']}{row['xyz']}", border=True,
+              help="ABC = revenue share, XYZ = how steady sales are.")
+    k3.metric("In stock", f"{row['stock_on_hand']:,.0f}", border=True)
     dts = row["days_until_stockout"]
-    k4.metric("Lasts about", "no demand" if not np.isfinite(dts) else f"{dts:,.0f} days")
-    k5.metric("Stock-out risk", f"{row['stockout_prob']:.0%}",
-              help=row["risk_text"])
+    k4.metric("Lasts about", "no demand" if not np.isfinite(dts) else f"{dts:,.0f} days",
+              border=True)
+    p = float(row["stockout_prob"])
+    short = "Under 1%" if p < 0.005 else "Over 99%" if 0.995 <= p < 1 else f"{p:.0%}"
+    k5.metric("Stock-out risk", short, help=row["risk_text"], border=True)
 
     weekly = result.outputs["weekly"]
     hist = weekly.loc[row["sku"]] if row["sku"] in weekly.index else pd.Series(dtype=float)
@@ -109,22 +111,26 @@ def _detail(row: pd.Series, result) -> None:
 
 def render() -> None:
     result = ensure_result()
-    st.subheader("Products")
-    synthetic_banner()
+    page_header("Products", "Every product with its class, risk and recommended action. Filter, "
+                            "then open one to see the reasoning.")
     if no_results_yet(result):
         return
     d: pd.DataFrame = result.outputs["decided"]
-    view = _filters(d)
-    st.caption(f"{len(view)} of {len(d)} products · stock at cost "
-               f"{inr(view['stock_value_cost'].sum())}")
-    if view.empty:
-        st.info("No products match these filters.")
-        return
-    _table(view)
+    with st.container(border=True):
+        view = _filters(d)
+        st.caption(f"{len(view)} of {len(d)} products · stock at cost "
+                   f"{inr(view['stock_value_cost'].sum())} · sorted by money involved")
+        if view.empty:
+            st.info("No products match these filters.")
+            return
+        _table(view)
 
-    ordered = view.sort_values("impact_value", ascending=False)
-    labels = {r.sku: f"{r.product_name} ({r.sku}) — {r.action_label}"
-              for r in ordered.itertuples()}
-    sku = st.selectbox("Open a product", list(labels), format_func=labels.get)
-    if sku:
-        _detail(d[d["sku"] == sku].iloc[0], result)
+    with st.container(border=True):
+        section("Product detail", "Pick a product (list follows your filters)")
+        ordered = view.sort_values("impact_value", ascending=False)
+        labels = {r.sku: f"{r.product_name} ({r.sku}) — {r.action_label}"
+                  for r in ordered.itertuples()}
+        sku = st.selectbox("Open a product", list(labels), format_func=labels.get,
+                           label_visibility="collapsed")
+        if sku:
+            _detail(d[d["sku"] == sku].iloc[0], result)

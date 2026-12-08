@@ -6,7 +6,18 @@ import pandas as pd
 import streamlit as st
 
 from core.cleaning import SALES_REQUIRED, STOCK_REQUIRED, map_columns
-from ui.common import current_config, ensure_result, rerun_current, synthetic_banner
+from core.ingest import IngestError
+from core.pipeline import InputFile, clear_cache, load_demo_inputs
+from ui.common import (
+    current_config,
+    ensure_result,
+    page_header,
+    rerun_current,
+    run_and_remember,
+    section,
+)
+
+TABLE_TYPES = ["csv", "tsv", "txt", "xlsx"]
 
 FIELD_LABELS = {
     "date": "Sale date", "sku": "Item code", "product_name": "Product name",
@@ -31,13 +42,49 @@ ISSUE_LABELS = {
 
 
 def _issues(rep: dict, title: str) -> None:
-    st.markdown(f"**{title}:** {rep['rows_in']:,} rows read, {rep['rows_out']:,} kept")
-    if rep["issues"]:
-        st.dataframe(pd.DataFrame({
-            "What we found": [ISSUE_LABELS.get(k, k) for k in rep["issues"]],
-            "Rows": list(rep["issues"].values())}), hide_index=True, width="stretch")
-    else:
-        st.caption("No problems found.")
+    with st.container(border=True):
+        section(title, f"{rep['rows_in']:,} rows read · {rep['rows_out']:,} kept")
+        if rep["issues"]:
+            st.dataframe(pd.DataFrame({
+                "What we found and fixed": [ISSUE_LABELS.get(k, k) for k in rep["issues"]],
+                "Rows": list(rep["issues"].values())}), hide_index=True, width="stretch")
+        else:
+            st.success("No problems found.")
+
+
+def _upload() -> None:
+    with st.container(border=True):
+        section("1 · Load your files", "A sales export is enough: date, item code or name, and "
+                                       "quantity sold. A current stock list is optional.")
+        c1, c2 = st.columns(2)
+        sales_up = c1.file_uploader("Sales export (CSV, TSV or Excel)", type=TABLE_TYPES,
+                                    key="sales_up")
+        stock_up = c2.file_uploader("Current stock list (optional)", type=TABLE_TYPES,
+                                    key="stock_up")
+        b1, b2, b3, _ = st.columns([1.1, 1.1, 1, 1.4])
+        run = b1.button("Analyse my files", type="primary", width="stretch",
+                        disabled=sales_up is None, icon=":material/play_arrow:")
+        demo = b2.button("Use the demo shop", width="stretch", icon=":material/storefront:")
+        if b3.button("Clear cache", width="stretch", help="Forget cached results and recompute."):
+            clear_cache()
+            st.toast("Cache cleared.")
+        if run:
+            try:
+                sales = InputFile(sales_up.name, sales_up.getvalue())
+                stock = InputFile(stock_up.name, stock_up.getvalue()) if stock_up else None
+                result = run_and_remember(sales, stock, demo=False)
+                if result.ok:
+                    st.success("Done. Every page now shows your data.")
+                else:
+                    st.error(f"Stopped at '{result.failed_stage}'. See the Pipeline page, or fix "
+                             "the columns below.")
+            except IngestError as e:
+                st.error(str(e))
+        if demo:
+            sales, stock = load_demo_inputs()
+            run_and_remember(sales, stock, demo=True)
+            st.success("Showing the synthetic demo shop.")
+        st.caption("Files stay in this browser session. Nothing is sent anywhere.")
 
 
 def _mapping_editor(kind: str, headers: list[str], fields: list[str],
@@ -58,16 +105,18 @@ def _mapping_editor(kind: str, headers: list[str], fields: list[str],
 
 
 def render() -> None:
-    result = ensure_result()
-    st.subheader("Data")
-    synthetic_banner()
-    st.caption(f"Source: {result.source}")
+    ensure_result()
+    page_header("Data", "Load your files, see what cleaning changed, and fix column matching.")
+    _upload()
+    result = st.session_state["result"]
 
     reports = result.outputs.get("clean_reports") or {}
     if reports and not result.using_previous:
+        st.markdown('<p class="ss-section">2 · What we cleaned</p>', unsafe_allow_html=True)
+        st.caption(f"Source: {result.source}")
         c1, c2 = st.columns(2)
         with c1:
-            _issues(reports["sales"], "Sales")
+            _issues(reports["sales"], "Sales file")
         if reports.get("stock"):
             with c2:
                 _issues(reports["stock"], "Stock list")
@@ -79,22 +128,21 @@ def render() -> None:
 
     headers = result.input_headers
     if not headers:
-        st.info("Load a file to see its columns.")
         return
-    st.divider()
-    st.markdown("**Fix column mapping**")
-    st.caption("We matched your column names automatically. If something is wrong, choose the "
-               "right column and run again. * = required.")
-    with st.form("mapping"):
-        tabs = st.tabs(["Sales file"] + (["Stock file"] if "stock" in headers else []))
-        with tabs[0]:
-            sales_map = _mapping_editor("sales", headers["sales"], SALES_FIELDS, SALES_REQUIRED)
-        stock_map = None
-        if "stock" in headers:
-            with tabs[1]:
-                stock_map = _mapping_editor("stock", headers["stock"], STOCK_FIELDS,
-                                            STOCK_REQUIRED)
-        go = st.form_submit_button("Apply mapping and run again", type="primary")
+    with st.container(border=True):
+        section("3 · Check column matching", "We matched your column names automatically. If "
+                "one is wrong, pick the right column and run again. * = required.")
+        with st.form("mapping", border=False):
+            tabs = st.tabs(["Sales file"] + (["Stock file"] if "stock" in headers else []))
+            with tabs[0]:
+                sales_map = _mapping_editor("sales", headers["sales"], SALES_FIELDS,
+                                            SALES_REQUIRED)
+            stock_map = None
+            if "stock" in headers:
+                with tabs[1]:
+                    stock_map = _mapping_editor("stock", headers["stock"], STOCK_FIELDS,
+                                                STOCK_REQUIRED)
+            go = st.form_submit_button("Apply mapping and run again", type="primary")
     if go:
         for picks in (sales_map, stock_map or []):
             used = [col for col, _ in picks]

@@ -8,20 +8,19 @@ import pandas as pd
 import streamlit as st
 
 from core.reorder import explain_formula
-from ui.common import current_config, ensure_result, rerun_current
+from ui.common import current_config, ensure_result, page_header, rerun_current, section
 
 
 def render() -> None:
     ensure_result()
     cfg = current_config()
-    st.subheader("Assumptions & settings")
-    st.caption("Every number in StockSense comes from your data plus the assumptions below. "
-               "Change any of them and the whole pipeline runs again.")
+    page_header("Assumptions", "Every number comes from your data plus these assumptions. "
+                               "Change one and the whole analysis runs again.")
 
     with st.form("settings"):
         c1, c2, c3 = st.columns(3)
         with c1:
-            st.markdown("**Stock policy**")
+            section("Stock policy")
             service = st.slider("Service level (chance of not running out)", 0.80, 0.99,
                                 cfg.reorder.service_level, 0.01)
             lead = st.number_input("Default supplier lead time (days)", 1, 90,
@@ -30,7 +29,7 @@ def render() -> None:
             cover = st.number_input("Order enough for lead time + (days)", 7, 120,
                                     cfg.reorder.target_cover_days)
         with c2:
-            st.markdown("**Health thresholds**")
+            section("Health thresholds")
             dead = st.number_input("Dead after no sale for (days)", 30, 365,
                                    cfg.classification.dead_after_days)
             slow = st.number_input("Slow after no sale for (days)", 14, 180,
@@ -38,13 +37,15 @@ def render() -> None:
             slow_cover = st.number_input("Slow when stock lasts more than (days)", 30, 720,
                                          int(cfg.classification.slow_cover_days))
         with c3:
-            st.markdown("**Clearance assumptions**")
+            section("Clearance assumptions")
             elasticity = st.slider("Price elasticity", 0.5, 4.0, cfg.actions.price_elasticity, 0.1,
                                    help="2.0 means 20% off sells about 1.56x faster.")
             liq = st.slider("Bulk liquidation recovers (share of cost)", 0.2, 1.0,
                             cfg.actions.liquidation_recovery, 0.05)
             horizon = st.slider("Forecast horizon (weeks)", 4, 12, cfg.forecast.horizon_weeks)
-        apply = st.form_submit_button("Apply and run again", type="primary")
+        b1, b2, _ = st.columns([1, 1, 3])
+        apply = b1.form_submit_button("Apply and run again", type="primary", width="stretch")
+        reset = b2.form_submit_button("Reset to defaults", width="stretch")
 
     if apply:
         if slow >= dead:
@@ -67,17 +68,24 @@ def render() -> None:
             else:
                 st.error(r.error)
             cfg = current_config()
-    if st.button("Reset to defaults"):
+    if reset:
         st.session_state.pop("config", None)
         rerun_current()
+        st.success("Back to the default settings.")
         cfg = current_config()
 
-    st.markdown("**How the reorder numbers are computed**")
-    st.caption(explain_formula(cfg.reorder.service_level))
-    st.markdown("**Every setting in use**")
-    rows = [(group, k, str(v)) for group, values in asdict(cfg).items() for k, v in values.items()]
-    st.dataframe(pd.DataFrame(rows, columns=["Group", "Setting", "Value"]), hide_index=True,
-                 width="stretch", height=360)
-    st.caption("Limitations: one year of data cannot prove a season repeats; festival dates are "
-               "approximate; elasticity and liquidation recovery are assumptions, not measured; "
-               "costs missing from your file are estimated and flagged per product.")
+    left, right = st.columns(2)
+    with left, st.container(border=True):
+        section("How the reorder numbers are computed")
+        st.markdown(explain_formula(cfg.reorder.service_level))
+    with right, st.container(border=True):
+        section("Known limitations")
+        st.markdown("- One year of data cannot prove a season repeats.\n"
+                    "- Festival dates are approximate.\n"
+                    "- Price elasticity and liquidation recovery are assumptions, not measured.\n"
+                    "- Costs missing from your file are estimated and flagged per product.")
+    with st.expander("Every setting in use (technical)"):
+        rows = [(group, k.replace("_", " "), str(v))
+                for group, values in asdict(cfg).items() for k, v in values.items()]
+        st.dataframe(pd.DataFrame(rows, columns=["Group", "Setting", "Value"]), hide_index=True,
+                     width="stretch", height=360)
