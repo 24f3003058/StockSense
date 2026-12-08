@@ -79,6 +79,8 @@ def test_days_until_stockout_and_text() -> None:
     assert days_until_stockout(30, 0) == np.inf
     assert risk_text(0.853, 6) == "85% chance of stock-out within 6 days"
     assert risk_text(0.001, 6).startswith("Under 1%")
+    assert risk_text(0.998, 3).startswith("Over 99%")
+    assert risk_text(1.0, 3).startswith("100%")
 
 
 def _items() -> pd.DataFrame:

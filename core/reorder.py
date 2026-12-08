@@ -123,6 +123,8 @@ def risk_text(prob: float, horizon_days: float) -> str:
     """Owner-friendly risk sentence, e.g. '85% chance of stock-out within 6 days'."""
     if prob < 0.005:
         return f"Under 1% chance of stock-out within {horizon_days:.0f} days"
+    if prob >= 0.995 and prob < 1:  # never round a probability up to certainty
+        return f"Over 99% chance of stock-out within {horizon_days:.0f} days"
     return f"{prob:.0%} chance of stock-out within {horizon_days:.0f} days"
 
 

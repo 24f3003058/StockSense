@@ -98,6 +98,27 @@ class ReorderConfig:
 
 
 @dataclass(frozen=True)
+class ForecastConfig:
+    """Forecast horizon, backtest design and interval level."""
+
+    # Weeks ahead to forecast (4 to 12).
+    horizon_weeks: int = 8
+    # Final holdout: the last weeks, never used for choosing a model, used only to
+    # report honest accuracy against the naive baseline.
+    holdout_weeks: int = 8
+    # Model choice: rolling origins (each forecasting selection_horizon weeks) placed
+    # just before the holdout.
+    selection_origins: int = 2
+    selection_horizon: int = 4
+    # Items with fewer weeks since their first sale use the naive average.
+    min_weeks: int = 12
+    # Weeks averaged by the naive baseline.
+    naive_weeks: int = 4
+    # Central prediction interval (0.80 -> 10th to 90th percentile).
+    interval_level: float = 0.80
+
+
+@dataclass(frozen=True)
 class ActionConfig:
     """Rules and stated assumptions of the action engine."""
 
@@ -142,6 +163,7 @@ class PipelineConfig:
     features: FeatureConfig = field(default_factory=FeatureConfig)
     classification: ClassificationConfig = field(default_factory=ClassificationConfig)
     reorder: ReorderConfig = field(default_factory=ReorderConfig)
+    forecast: ForecastConfig = field(default_factory=ForecastConfig)
     actions: ActionConfig = field(default_factory=ActionConfig)
 
     def to_dict(self) -> dict[str, Any]:
