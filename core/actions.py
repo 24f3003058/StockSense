@@ -49,6 +49,18 @@ from core.reorder import expected_shortfall
 
 ACTIONS = ("Reorder", "Hold", "Discount", "Bundle", "Liquidate", "Stop buying")
 
+#: What each impact figure means. Different types are never added together.
+IMPACT_LABELS = {
+    "sales_at_risk": "Sales at risk",
+    "cash_recovery": "Expected cash back",
+    "capital_tied": "Capital tied up",
+    "holding_saving": "Saved vs markdown",
+    "purchase_avoided": "Purchase avoided",
+    "none": "-",
+}
+#: Impact types that are money gained or protected, used to rank "do these first".
+PRIORITY_IMPACTS = ("sales_at_risk", "cash_recovery")
+
 
 @dataclass
 class Decision:
@@ -56,7 +68,7 @@ class Decision:
 
     action: str
     reason: str
-    impact_type: str = "none"  # sales_at_risk | cash_recovery | capital_tied | holding_saving | none
+    impact_type: str = "none"  # one of IMPACT_LABELS
     impact_value: float = 0.0
     impact_text: str = ""
     discount_pct: float = 0.0
@@ -300,7 +312,7 @@ def decide_one(row: pd.Series, partners: pd.DataFrame, cfg: ActionConfig,
              f"{stock:,.0f} units left (about {row['days_of_cover']:.0f} days) and do not reorder."
              if stock > 0 else
              f"Sales fell {1 - trend:.0%} (last 13 weeks vs the 13 before); do not reorder."),
-            impact_type="capital_tied" if avoided > 0 else "none", impact_value=avoided,
+            impact_type="purchase_avoided" if avoided > 0 else "none", impact_value=avoided,
             impact_text=(f"Avoids a {inr(avoided)} purchase the reorder formula would have made."
                          if avoided > 0 else ""))
 

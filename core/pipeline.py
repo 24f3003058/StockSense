@@ -105,6 +105,9 @@ class PipelineResult:
     error: str | None = None
     reused: bool = False
     using_previous: bool = False
+    # Column headers of the files as read, kept even when a later stage fails, so the
+    # owner can fix the column mapping and run again.
+    input_headers: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def ok(self) -> bool:
@@ -152,7 +155,8 @@ def _validate_table(raw: pd.DataFrame, required: tuple[str, ...], what: str,
                 "stock_on_hand": "current stock"}
         raise StageError(f"The {what} file has no column for: "
                          f"{', '.join(nice.get(m, m) for m in missing)}. Columns found: "
-                         f"{', '.join(map(str, raw.columns[:12]))}.")
+                         f"{', '.join(map(str, raw.columns[:12]))}. Pick the right columns under "
+                         "'Fix column mapping' on the Data screen.")
     warns = [f"{what.title()} column '{h}' was read as {f.replace('_', ' ')} "
              f"({cm.scores[h]:.0%} sure). Please check."
              for h, f in cm.mapping.items() if cm.scores[h] < 0.9]
@@ -198,11 +202,13 @@ def _run_stages(sales_in: InputFile, stock_in: InputFile | None, cfg: PipelineCo
     def ingest(st: StageResult) -> None:
         r = read_table(sales_in.data, sales_in.name, cfg.ingest, HEADER_HINT_WORDS)
         out["raw_sales"] = r.frame
+        out["headers"] = {"sales": [str(c) for c in r.frame.columns]}
         st.warnings += r.warnings
         st.rows_out = len(r.frame)
         if stock_in is not None:
             k = read_table(stock_in.data, stock_in.name, cfg.ingest, HEADER_HINT_WORDS)
             out["raw_stock"] = k.frame
+            out["headers"]["stock"] = [str(c) for c in k.frame.columns]
             st.warnings += [f"Stock file: {w}" for w in k.warnings]
         else:
             st.warnings.append("No stock file given: stock is read from the sales file if present.")
@@ -336,7 +342,8 @@ def run_pipeline(
             run_id=run_id, started_at=started, status=status, stages=stages, outputs=outputs,
             report=report, fingerprint=fp, source=source,
             duration_s=round(time.perf_counter() - t0, 4),
-            failed_stage=failed.name if failed else None, error=failed.error if failed else None)
+            failed_stage=failed.name if failed else None, error=failed.error if failed else None,
+            input_headers=outputs.pop("headers", {}))
         if result.ok and use_cache:
             _CACHE[fp] = result
             while len(_CACHE) > _CACHE_SIZE:

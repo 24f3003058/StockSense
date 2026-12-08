@@ -12,6 +12,7 @@ import html
 import streamlit as st
 
 from core.config import PipelineConfig
+from core.export import action_plan_csv, action_plan_xlsx
 from core.history import RunStore
 from core.pipeline import InputFile, PipelineResult, load_demo_inputs, run_pipeline
 
@@ -61,14 +62,34 @@ def run_and_remember(sales: InputFile, stock: InputFile | None, demo: bool,
                      use_cache: bool = True) -> PipelineResult:
     """Run the pipeline, keep the last good result, and log the run."""
     previous = st.session_state.get("last_good")
+    if st.session_state.get("inputs") and st.session_state["inputs"][0] != sales:
+        st.session_state["overrides"] = {}  # a new file starts with automatic mapping
     result = run_pipeline(sales, stock, current_config(),
                           overrides=st.session_state.get("overrides"),
                           store=get_store(), previous=previous, use_cache=use_cache)
+    st.session_state["inputs"] = (sales, stock)
     st.session_state["result"] = result
     st.session_state["is_demo"] = demo
     if result.ok:
         st.session_state["last_good"] = result
     return result
+
+
+def rerun_current() -> PipelineResult:
+    """Run again on the files already loaded (after a setting or mapping change)."""
+    sales, stock = st.session_state.get("inputs") or load_demo_inputs()
+    return run_and_remember(sales, stock, demo=st.session_state.get("is_demo", True))
+
+
+def no_results_yet(result: PipelineResult) -> bool:
+    """Show a friendly note when there is nothing to display; True if the page should stop."""
+    if result.outputs.get("decided") is None:
+        st.warning("No results yet: the last run stopped early. Open the Pipeline screen to see "
+                   "why, or fix the columns on the Data screen.")
+        return True
+    if not result.ok and result.using_previous:
+        st.info(f"The last run stopped at '{result.failed_stage}'. Showing your previous results.")
+    return False
 
 
 def ensure_result() -> PipelineResult:
@@ -96,3 +117,12 @@ def synthetic_banner() -> None:
     if st.session_state.get("is_demo", True):
         st.markdown('<div class="ss-synthetic">Showing the SYNTHETIC demo shop (made-up data). '
                     'Upload your own files from the sidebar.</div>', unsafe_allow_html=True)
+
+
+@st.cache_data(max_entries=6, show_spinner=False)
+def export_files(fingerprint: str, synthetic: bool, _result: PipelineResult,
+                 _config: PipelineConfig) -> tuple[bytes, bytes]:
+    """Excel and CSV action plan, built once per run (keyed by the run fingerprint)."""
+    d = _result.outputs["decided"]
+    return (action_plan_xlsx(d, _result.report, _config, synthetic=synthetic),
+            action_plan_csv(d))

@@ -11,7 +11,7 @@ import streamlit as st
 
 from core.ingest import IngestError
 from core.pipeline import InputFile, clear_cache, load_demo_inputs
-from ui import pipeline_view
+from ui import dashboard_view, data_view, pipeline_view, products_view, settings_view
 from ui.common import apply_theme, run_and_remember
 
 logging.basicConfig(level=logging.INFO)
@@ -56,6 +56,10 @@ def sidebar() -> None:
 
 sidebar()
 nav = st.navigation([
-    st.Page(pipeline_view.render, title="Pipeline", icon="⚙️", url_path="pipeline", default=True),
+    st.Page(dashboard_view.render, title="Dashboard", icon="💰", default=True),
+    st.Page(products_view.render, title="Products", icon="📦", url_path="products"),
+    st.Page(pipeline_view.render, title="Pipeline", icon="⚙️", url_path="pipeline"),
+    st.Page(data_view.render, title="Data", icon="🧹", url_path="data"),
+    st.Page(settings_view.render, title="Assumptions", icon="🎚️", url_path="assumptions"),
 ])
 nav.run()

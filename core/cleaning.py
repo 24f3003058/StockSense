@@ -269,7 +269,7 @@ def _apply_mapping(raw: pd.DataFrame, cfg: CleaningConfig, required: tuple[str, 
         found = ", ".join(map(str, raw.columns[:12]))
         raise CleaningError(
             f"The {what} file needs a column for {need}. Columns found: {found}. "
-            "Rename the column or choose it in 'Fix column mapping'."
+            "Rename the column or choose it under 'Fix column mapping' on the Data screen."
         )
     return df
 

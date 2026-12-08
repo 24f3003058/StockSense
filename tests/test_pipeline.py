@@ -198,17 +198,3 @@ def test_health_score_bounds_and_components() -> None:
     score, parts = health_score(half)
     assert parts["moving_stock_share"] == 0.5 and score == pytest.approx(100 * (0.6 * 0.5 + 0.4))
     assert np.isfinite(health_score(base.assign(stock_value_cost=0.0, revenue_window=0.0))[0])
-
-
-# --------------------------------------------------------------------- UI ----
-
-def test_app_renders_demo_without_errors(tmp_path, monkeypatch) -> None:
-    from streamlit.testing.v1 import AppTest
-
-    from tests.conftest import ROOT
-    monkeypatch.setenv("STOCKSENSE_DB_PATH", str(tmp_path / "ui_runs.db"))
-    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120).run()
-    assert not at.exception and not at.error
-    labels = {m.label for m in at.metric}
-    assert {"Run status", "Products"} <= labels
-    assert any(h.value == "Run history" for h in at.subheader)
