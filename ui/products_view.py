@@ -49,13 +49,23 @@ def _table(view: pd.DataFrame) -> None:
         "Stock-out risk": view["stockout_prob"],
         "Days since sale": view["days_since_last_sale"],
         "Stock at cost (Rs)": view["stock_value_cost"].round(0),
-    }).sort_values("Money (Rs)", ascending=False)
+        "Recent sales (Rs)": view["revenue_window"].round(0),
+    }).sort_values(["Money (Rs)", "Recent sales (Rs)"], ascending=False)
+    if not view["stock_known"].all():
+        # No stock count: drop columns that would only show blanks or zeros.
+        t = t.drop(columns=["Money (Rs)", "Money means", "Stock", "Stock-out risk",
+                            "Stock at cost (Rs)"])
+        t.insert(7, "Keep at least", np.ceil(view.loc[t.index, "reorder_point"]))
     st.dataframe(t, hide_index=True, width="stretch", height=380, column_config={
         "Money (Rs)": st.column_config.NumberColumn(format="%d"),
         "Stock-out risk": st.column_config.ProgressColumn(min_value=0, max_value=1,
                                                           format="percent"),
         "Stock at cost (Rs)": st.column_config.NumberColumn(format="%d"),
+        "Recent sales (Rs)": st.column_config.NumberColumn(
+            format="%d", help="Sales value in the last 90 days."),
         "Days since sale": st.column_config.NumberColumn(format="%d"),
+        "Keep at least": st.column_config.NumberColumn(
+            format="%d", help="Reorder point in units: count your stock against this."),
     })
 
 
@@ -73,13 +83,20 @@ def _detail(row: pd.Series, result) -> None:
     k1.metric("Health", str(row["health"]), border=True)
     k2.metric("Class", f"{row['abc']}{row['xyz']}", border=True,
               help="ABC = revenue share, XYZ = how steady sales are.")
-    k3.metric("In stock", f"{row['stock_on_hand']:,.0f}", border=True)
-    dts = row["days_until_stockout"]
-    k4.metric("Lasts about", "no demand" if not np.isfinite(dts) else f"{dts:,.0f} days",
-              border=True)
-    p = float(row["stockout_prob"])
-    short = "Under 1%" if p < 0.005 else "Over 99%" if 0.995 <= p < 1 else f"{p:.0%}"
-    k5.metric("Stock-out risk", short, help=row["risk_text"], border=True)
+    if bool(row.get("stock_known", True)):
+        k3.metric("In stock", f"{row['stock_on_hand']:,.0f}", border=True)
+        dts = row["days_until_stockout"]
+        k4.metric("Lasts about", "no demand" if not np.isfinite(dts) else f"{dts:,.0f} days",
+                  border=True)
+        p = float(row["stockout_prob"])
+        short = "Under 1%" if p < 0.005 else "Over 99%" if 0.995 <= p < 1 else f"{p:.0%}"
+        k5.metric("Stock-out risk", short, help=row["risk_text"], border=True)
+    else:
+        unknown = "Needs a stock list to calculate."
+        k3.metric("In stock", "Unknown", help=unknown, border=True)
+        k4.metric("Keep at least", f"{np.ceil(row['reorder_point']):,.0f} units",
+                  help="Reorder point: demand over the lead time plus safety stock.", border=True)
+        k5.metric("Stock-out risk", "Unknown", help=unknown, border=True)
 
     weekly = result.outputs["weekly"]
     hist = weekly.loc[row["sku"]] if row["sku"] in weekly.index else pd.Series(dtype=float)
@@ -118,8 +135,11 @@ def render() -> None:
     d: pd.DataFrame = result.outputs["decided"]
     with st.container(border=True):
         view = _filters(d)
-        st.caption(f"{len(view)} of {len(d)} products · stock at cost "
-                   f"{inr(view['stock_value_cost'].sum())} · sorted by money involved")
+        stock_txt = (f"stock at cost {inr(view['stock_value_cost'].sum())}"
+                     if d["stock_known"].all() else "stock not provided")
+        order_txt = ("sorted by money involved, then recent sales" if d["stock_known"].all()
+                     else "sorted by recent sales")
+        st.caption(f"{len(view)} of {len(d)} products · {stock_txt} · {order_txt}")
         if view.empty:
             st.info("No products match these filters.")
             return
@@ -127,7 +147,7 @@ def render() -> None:
 
     with st.container(border=True):
         section("Product detail", "Pick a product (list follows your filters)")
-        ordered = view.sort_values("impact_value", ascending=False)
+        ordered = view.sort_values(["impact_value", "revenue_window"], ascending=False)
         labels = {r.sku: f"{r.product_name} ({r.sku}) — {r.action_label}"
                   for r in ordered.itertuples()}
         sku = st.selectbox("Open a product", list(labels), format_func=labels.get,

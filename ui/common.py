@@ -180,7 +180,9 @@ def sidebar_status(data_page: object) -> None:
                     f'<p class="ss-side-k">{html.escape(k)}</p>'
                     f'<p class="ss-side-v">{html.escape(str(v))}</p>' for k, v in rows),
                     unsafe_allow_html=True)
-                if rep.get("health_score") is not None:
+                if not rep.get("stock_known", True):
+                    st.caption("No stock list: stock figures are not calculated.")
+                elif rep.get("health_score") is not None:
                     st.progress(min(max(rep["health_score"] / 100, 0.0), 1.0),
                                 text=f"Inventory health {rep['health_score']:.0f}/100")
         st.page_link(data_page, label="Upload your own files", icon="⬆️")

@@ -209,7 +209,8 @@ def test_one_action_per_product(decided: pd.DataFrame) -> None:
 
 
 def test_demo_shows_every_action(decided: pd.DataFrame) -> None:
-    assert set(decided["action"]) == set(ACTIONS)
+    # 'Check stock' only appears when no stock count was given (see test_pipeline).
+    assert set(decided["action"]) == set(ACTIONS) - {"Check stock"}
 
 
 def test_demo_decisions_are_consistent(decided: pd.DataFrame) -> None:

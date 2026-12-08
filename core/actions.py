@@ -47,7 +47,7 @@ from core.config import ActionConfig, ReorderConfig
 from core.formatting import inr
 from core.reorder import expected_shortfall
 
-ACTIONS = ("Reorder", "Hold", "Discount", "Bundle", "Liquidate", "Stop buying")
+ACTIONS = ("Reorder", "Hold", "Discount", "Bundle", "Liquidate", "Stop buying", "Check stock")
 
 #: What each impact figure means. Different types are never added together.
 IMPACT_LABELS = {
@@ -282,6 +282,8 @@ def _discount_or_liquidate(row: pd.Series, plan: DiscountPlan | None, why: str,
 def decide_one(row: pd.Series, partners: pd.DataFrame, cfg: ActionConfig,
                rcfg: ReorderConfig) -> Decision:
     """Apply the ordered rules to one product (see module docstring)."""
+    if not bool(row.get("stock_known", True)):
+        return _unknown_stock(row, cfg)
     stock = float(row["stock_on_hand"])
     health = str(row["health"])
     days = row["days_since_last_sale"]
@@ -350,6 +352,30 @@ def decide_one(row: pd.Series, partners: pd.DataFrame, cfg: ActionConfig,
         cover = "stock with no recent sales"
     return Decision("Hold", f"Healthy: {cover}, above the reorder point "
                             f"{row['reorder_point']:,.1f}. {row['risk_text']}.")
+
+
+def _unknown_stock(row: pd.Series, cfg: ActionConfig) -> Decision:
+    """Decisions that need no stock count. Anything that does (reorder quantity,
+    discount, bundle, liquidation) becomes 'Check stock' with the target level."""
+    health = str(row["health"])
+    if health == "Dead":
+        why = ("No sale recorded in the data." if bool(row["never_sold"])
+               else f"No sale in {row['days_since_last_sale']:.0f} days.")
+        return Decision("Stop buying", f"{why} Do not reorder. Stock level not provided: count "
+                                       "what is left; with a stock list StockSense can plan a "
+                                       "discount or clearance.")
+    trend = row.get("trend_ratio", np.nan)
+    if pd.notna(trend) and trend <= cfg.stop_trend_ratio:
+        return Decision("Stop buying", f"Sales fell {1 - trend:.0%} (last 13 weeks vs the 13 "
+                                       "before); do not reorder. Sell what is left.")
+    if health == "Slow":
+        return Decision("Hold", f"{row['health_reason']} Do not reorder until it sells again.")
+    demand = float(row.get("forecast_daily", row.get("avg_daily_demand", 0)) or 0)
+    if demand <= 0:
+        return Decision("Hold", "No recent demand; do not reorder.")
+    season = (f" Seasonal ({row['season_name']}): {row['season_reason']}"
+              if bool(row.get("seasonal", False)) and row.get("season_reason") else "")
+    return Decision("Check stock", f"{row['reorder_reason']}{season}")
 
 
 def decide_actions(

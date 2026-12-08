@@ -76,3 +76,38 @@ def test_settings_change_reruns_pipeline() -> None:
     at.number_input[3].set_value(60)
     at.button[0].click().run()
     assert any("fewer days" in e.value for e in at.error)
+
+
+def _sales_only_page(module: str) -> AppTest:
+    """A page whose session already holds a run on the demo sales file without stock."""
+    def script(module: str, root: str) -> None:
+        import importlib
+        import sys
+        sys.path.insert(0, root)
+        import streamlit as st
+
+        from core.pipeline import load_demo_inputs
+        from ui.common import run_and_remember
+        if "result" not in st.session_state:
+            run_and_remember(load_demo_inputs()[0], None, demo=False)
+        importlib.import_module(f"ui.{module}").render()
+    return AppTest.from_function(script, kwargs={"module": module, "root": str(ROOT)},
+                                 default_timeout=120)
+
+
+def test_dashboard_without_stock_list_invents_no_stock_figures() -> None:
+    at = _sales_only_page("dashboard_view").run()
+    _clean(at)
+    assert any("No stock list was uploaded" in w.value for w in at.warning)
+    labels = {m.label for m in at.metric}
+    assert "Cash stuck in dead stock" not in labels and "Inventory health" not in labels
+    assert {"Sales in the last 90 days", "Stop buying", "Count these first"} <= labels
+    assert any("Count these first" in m.value for m in at.markdown)
+
+
+def test_product_detail_without_stock_list() -> None:
+    at = _sales_only_page("products_view").run()
+    _clean(at)
+    metrics = {m.label: m.value for m in at.metric}
+    assert metrics["In stock"] == "Unknown" and metrics["Stock-out risk"] == "Unknown"
+    assert metrics["Keep at least"].endswith("units")

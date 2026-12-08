@@ -151,14 +151,16 @@ def reorder_plan(
     d = out[demand_col].astype(float).clip(lower=0).to_numpy()
     s = out[sigma_col].astype(float).clip(lower=0).fillna(0).to_numpy()
     lt = out["lead_time_days"].astype(float).clip(lower=0).to_numpy()
-    stock = out["stock_on_hand"].astype(float).clip(lower=0).to_numpy()
+    known = out["stock_known"].astype(bool).to_numpy() if "stock_known" in out \
+        else np.ones(len(out), dtype=bool)
+    stock = np.nan_to_num(out["stock_on_hand"].astype(float).clip(lower=0).to_numpy())
     cost = out["unit_cost"].astype(float).to_numpy()
 
     ss = safety_stock(z, s, lt)
     rop = reorder_point(d, lt, ss)
     q_eoq = eoq(365 * d, cfg.ordering_cost, cost, cfg.holding_cost_rate)
     up_to = d * (lt + cfg.target_cover_days) + ss
-    need = (d > 0) & (stock <= rop)
+    need = known & (d > 0) & (stock <= rop)
     if cfg.order_method == "cover":
         qty = np.clip(up_to - stock, 0, None)
     else:
@@ -168,20 +170,32 @@ def reorder_plan(
     horizon = lt if cfg.risk_horizon_days <= 0 else np.full_like(lt, cfg.risk_horizon_days)
     prob = stockout_probability(stock, d, s, horizon)
 
+    nan = np.full(len(out), np.nan)
+    prob = np.where(known, prob, nan)
     out["z"] = z
     out["safety_stock"] = ss
     out["reorder_point"] = rop
     out["eoq_qty"] = q_eoq
     out["needs_reorder"] = need
-    out["suggested_order_qty"] = qty
-    out["order_value_cost"] = qty * cost
-    out["days_until_stockout"] = days_until_stockout(stock, d)
+    out["order_up_to"] = up_to
+    out["suggested_order_qty"] = np.where(known, qty, nan)
+    out["order_value_cost"] = np.where(known, qty * cost, nan)
+    out["days_until_stockout"] = np.where(known, days_until_stockout(stock, d), nan)
     out["risk_horizon_days"] = horizon
     out["stockout_prob"] = prob
-    out["risk_text"] = [risk_text(p, h) for p, h in zip(prob, horizon)]
+    out["risk_text"] = [risk_text(p, h) if k else "Stock-out risk unknown (no stock count)"
+                        for p, h, k in zip(prob, horizon, known)]
     reasons = []
     for i in range(len(out)):
-        if d[i] <= 0:
+        if not known[i]:
+            reasons.append(
+                "No stock count provided. Keep at least {:,.0f} units (reorder point: "
+                "{:.2f}/day x {:.0f} days lead time + {:,.1f} safety stock); if you have fewer, "
+                "order up to {:,.0f} to cover lead time + {} days.".format(
+                    np.ceil(rop[i]), d[i], lt[i], ss[i], np.ceil(up_to[i]),
+                    cfg.target_cover_days) if d[i] > 0 else
+                "No recent demand, so no reorder.")
+        elif d[i] <= 0:
             reasons.append("No recent demand, so no reorder.")
         elif need[i]:
             reasons.append(

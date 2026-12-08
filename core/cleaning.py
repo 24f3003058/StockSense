@@ -479,11 +479,19 @@ def build_products(
         if col not in prod.columns:
             prod[col] = np.nan
 
-    prod["stock_known"] = prod["stock_on_hand"].notna()
-    if not prod["stock_known"].any():
-        warnings.append("No stock quantities were provided, so stock is taken as 0 and "
-                        "dead-stock value cannot be measured. Upload a stock list for full results.")
-    prod["stock_on_hand"] = pd.to_numeric(prod["stock_on_hand"], errors="coerce").fillna(0).clip(lower=0)
+    # Stock is known for the whole file or not at all: when a stock list (or a stock
+    # column) exists, an item missing from it is taken as 0, as warned above; with no
+    # stock data at all, stock stays unknown (NaN) instead of being assumed to be 0.
+    known = bool(prod["stock_on_hand"].notna().any())
+    prod["stock_known"] = known
+    stock_qty = pd.to_numeric(prod["stock_on_hand"], errors="coerce")
+    if known:
+        prod["stock_on_hand"] = stock_qty.fillna(0).clip(lower=0)
+    else:
+        prod["stock_on_hand"] = np.nan
+        warnings.append("No stock quantities were provided, so stock is treated as unknown: "
+                        "reorder quantities, stock-out risk, dead-stock value and recoverable "
+                        "cash are not calculated. Upload a stock list for full results.")
     for col in ("sku", "product_name", "category", "supplier"):
         prod[col] = prod[col].astype("string")
     prod["product_name"] = prod["product_name"].fillna(prod["sku"])

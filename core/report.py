@@ -63,6 +63,7 @@ def build_report(decided: pd.DataFrame, forecast_metrics: dict | None = None) ->
         for a in ACTIONS
     }
     recover = action.isin(["Discount", "Liquidate"])
+    known = bool(decided["stock_known"].astype(bool).all()) if "stock_known" in decided else True
     report = {
         "as_of": str(pd.Timestamp(decided["as_of"].iloc[0]).date()) if "as_of" in decided else "",
         "items": int(len(decided)),
@@ -75,12 +76,21 @@ def build_report(decided: pd.DataFrame, forecast_metrics: dict | None = None) ->
         "items_at_risk": int((decided["stockout_prob"] >= RISK_CUTOFF).sum()),
         "health_score": score,
         "health_components": parts,
+        "stock_known": known,
         "by_health": by_health,
         "by_action": by_action,
         "abc_counts": {k: int(v) for k, v in decided["abc"].value_counts().items()},
         "xyz_counts": {k: int(v) for k, v in decided["xyz"].value_counts().items()},
         "forecast": _jsonable(forecast_metrics or {}),
     }
+    if not known:
+        # Without a stock count these would be fabricated zeros; say "unknown" instead.
+        for k in ("stock_value_cost", "capital_blocked_dead", "capital_blocked_slow",
+                  "revenue_at_risk", "recoverable_cash", "cash_for_reorders", "items_at_risk",
+                  "health_score", "health_components"):
+            report[k] = None
+        for h in by_health.values():
+            h["stock_value_cost"] = None
     return report
 
 

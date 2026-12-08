@@ -98,7 +98,35 @@ def test_sales_only_file_works() -> None:
     r = run_pipeline(sales, None, today=TODAY)
     assert r.ok
     assert any("No stock" in w for w in r.warnings)
-    assert r.report["capital_blocked_dead"] == 0  # no stock quantities known
+    # Stock is unknown, not zero: no stock-based figure is invented.
+    rep, d = r.report, r.outputs["decided"]
+    assert rep["stock_known"] is False
+    for k in ("capital_blocked_dead", "revenue_at_risk", "recoverable_cash",
+              "cash_for_reorders", "health_score", "items_at_risk"):
+        assert rep[k] is None, k
+    assert not d["action"].isin(["Reorder", "Discount", "Bundle", "Liquidate"]).any()
+    assert d["stockout_prob"].isna().all() and d["suggested_order_qty"].isna().all()
+    check = d[d["action"] == "Check stock"]
+    assert len(check) > 50
+    assert check["reason"].str.contains("Keep at least").all()
+    assert (d.loc[d["health"] == "Dead", "action"] == "Stop buying").all()
+    # The workbook says what is missing instead of showing Rs 0.
+    from openpyxl import load_workbook
+    from core.export import action_plan_xlsx
+    from core.config import PipelineConfig
+    wb = load_workbook(io.BytesIO(action_plan_xlsx(d, rep, PipelineConfig())))
+    assert "Needs a stock list" in [c.value for c in wb["Summary"]["B"]]
+
+
+def test_stock_list_missing_an_item_counts_it_as_zero() -> None:
+    """With a stock list, a sold item missing from it is known stock 0 (as warned)."""
+    sales, stock = load_demo_inputs()
+    lines = stock.data.decode("utf-8-sig").splitlines()
+    header_at = next(i for i, ln in enumerate(lines) if "," in ln and not ln.startswith('"'))
+    trimmed = "\n".join(lines[:header_at + 1] + lines[header_at + 2:])
+    r = run_pipeline(sales, InputFile("stock.csv", trimmed.encode()), today=TODAY)
+    assert r.ok and r.report["stock_known"] is True
+    assert r.outputs["decided"]["stock_known"].all()
 
 
 def test_xlsx_input() -> None:

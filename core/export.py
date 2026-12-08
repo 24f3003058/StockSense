@@ -18,6 +18,21 @@ import pandas as pd
 from core.actions import IMPACT_LABELS
 from core.formatting import inr
 
+NEEDS_STOCK = "Needs a stock list"
+
+
+def _text_len(col: pd.Series) -> pd.Series:
+    """Displayed text length per cell (blank cells count as 0)."""
+    return col.astype(object).where(col.notna(), "").astype(str).str.len()
+
+
+def _money(report: dict, key: str) -> str:
+    """Rupee figure from the report, or a note when it needs a stock count."""
+    if not report.get("stock_known", True):
+        return NEEDS_STOCK
+    return inr(report.get(key, 0))
+
+
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 PLAN_COLUMNS = {
@@ -70,12 +85,13 @@ def _summary_rows(report: dict) -> pd.DataFrame:
     rows = [
         ("As of", report.get("as_of", "")),
         ("Products", report.get("items", 0)),
-        ("Health score (0-100)", report.get("health_score")),
-        ("Capital in dead stock", inr(report.get("capital_blocked_dead", 0))),
-        ("Capital in slow stock", inr(report.get("capital_blocked_slow", 0))),
-        ("Sales at risk from stock-outs", inr(report.get("revenue_at_risk", 0))),
-        ("Cash recoverable (discount / liquidate)", inr(report.get("recoverable_cash", 0))),
-        ("Cash needed for reorders", inr(report.get("cash_for_reorders", 0))),
+        ("Health score (0-100)", report.get("health_score")
+         if report.get("stock_known", True) else NEEDS_STOCK),
+        ("Capital in dead stock", _money(report, "capital_blocked_dead")),
+        ("Capital in slow stock", _money(report, "capital_blocked_slow")),
+        ("Sales at risk from stock-outs", _money(report, "revenue_at_risk")),
+        ("Cash recoverable (discount / liquidate)", _money(report, "recoverable_cash")),
+        ("Cash needed for reorders", _money(report, "cash_for_reorders")),
         ("Forecast accuracy", report.get("forecast_text", "")),
     ]
     return pd.DataFrame(rows, columns=["Measure", "Value"])
@@ -131,7 +147,7 @@ def action_plan_xlsx(decided: pd.DataFrame, report: dict, config: Any = None,
             safe.to_excel(xl, sheet_name=name, index=False)
             ws = xl.sheets[name]
             for i, col in enumerate(safe.columns, 1):
-                width = min(60, max(10, int(safe[col].astype(str).str.len().quantile(0.9)
+                width = min(60, max(10, int(_text_len(safe[col]).quantile(0.9)
                                             if len(safe) else 10), len(str(col)) + 2))
                 ws.column_dimensions[ws.cell(1, i).column_letter].width = width
             ws.freeze_panes = "A2"

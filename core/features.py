@@ -158,6 +158,9 @@ def compute_features(
     out["days_of_cover"] = np.where(d > 0, stock / d.where(d > 0, 1), np.where(stock > 0, np.inf, 0.0))
     out["stock_value_cost"] = stock * out["unit_cost"]
     out["stock_value_retail"] = stock * out["unit_price"]
+    unknown = ~out["stock_known"].astype(bool) if "stock_known" in out \
+        else pd.Series(False, index=out.index)
+    out.loc[unknown, ["days_of_cover", "stock_value_cost", "stock_value_retail"]] = np.nan
     price = out["unit_price"].where(out["unit_price"] > 0)
     out["margin_pct"] = ((out["unit_price"] - out["unit_cost"]) / price).fillna(0.0)
     out["as_of"] = as_of

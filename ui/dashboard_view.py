@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -20,11 +21,12 @@ from ui.common import (
 )
 
 ACTION_ICON = {"Reorder": "🛒", "Hold": "⏸️", "Discount": "🏷️", "Bundle": "🎁",
-               "Liquidate": "💸", "Stop buying": "⛔"}
+               "Liquidate": "💸", "Stop buying": "⛔", "Check stock": "🔎"}
 ACTION_FIGURE = {
     "Reorder": "sales at risk without the order", "Hold": "saved by not marking down",
     "Discount": "expected cash back", "Bundle": "capital tied up",
     "Liquidate": "expected cash back", "Stop buying": "purchase avoided",
+    "Check stock": "needs a stock count",
 }
 ACTION_HELP = {
     "Reorder": "Stock will run short before the next delivery.",
@@ -33,7 +35,24 @@ ACTION_HELP = {
     "Bundle": "Pair with a fast seller to move it without a shop-wide discount.",
     "Liquidate": "Sell the lot in bulk or at clearance and stop reordering.",
     "Stop buying": "Demand has gone; do not reorder.",
+    "Check stock": "Stock level unknown: count it and compare with the 'keep at least' level.",
 }
+
+
+def _no_stock_kpis(d: pd.DataFrame, rep: dict) -> None:
+    st.warning("**No stock list was uploaded, so stock levels are unknown.** Reorder "
+               "quantities, stock-out risk, dead-stock value and recoverable cash need a stock "
+               "count and are not shown. Upload a stock list on the Data page for the full "
+               "picture. Everything below comes from sales alone.", icon=":material/inventory:")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Sales in the last 90 days", inr(d["revenue_window"].sum()), border=True)
+    c2.metric("Products selling now", f"{int((d['avg_daily_demand'] > 0).sum()):,}",
+              help="Products with at least one sale in the last 90 days.", border=True)
+    c3.metric("Stop buying", f"{rep['by_action']['Stop buying']['items']:,} products",
+              help="No sale in 90+ days, or sales fell by half or more.", border=True)
+    c4.metric("Count these first", f"{rep['by_action']['Check stock']['items']:,} products",
+              help="Selling products whose stock you should check against the 'keep at "
+                   "least' level.", border=True)
 
 
 def _kpis(rep: dict) -> None:
@@ -54,7 +73,19 @@ def _kpis(rep: dict) -> None:
                f"next delivery · total stock at cost {inr(rep['stock_value_cost'])}.")
 
 
-def _money_where(rep: dict) -> None:
+def _money_where(rep: dict, d: pd.DataFrame) -> None:
+    if not rep.get("stock_known", True):
+        with st.container(border=True):
+            section("Where your sales come from", "Sales value in the last 90 days, by how "
+                                                  "fast products sell")
+            health = d["health"].astype(str)
+            st.plotly_chart(hbar_money(
+                HEALTH_ORDER, [float(d.loc[health == h, "revenue_window"].sum())
+                               for h in HEALTH_ORDER],
+                [f"{int((health == h).sum())} items" for h in HEALTH_ORDER], height=232),
+                width="stretch", config={"displayModeBar": False})
+            st.caption("Dead = no sale in 90+ days · Slow = no sale in 45+ days.")
+        return
     with st.container(border=True):
         section("Where your stock money sits", "Stock at cost, by how fast it sells")
         bh = rep["by_health"]
@@ -69,17 +100,33 @@ def _action_plan(rep: dict) -> None:
     with st.container(border=True):
         section("Action plan", "One action per product, each with a reason")
         ba = rep["by_action"]
+        shown = [a for a in ACTIONS if a != "Check stock" or ba[a]["items"]]
         plan = pd.DataFrame({
-            "Action": [f"{ACTION_ICON[a]} {a}" for a in ACTIONS],
-            "Items": [ba[a]["items"] for a in ACTIONS],
-            "Money involved": [money(ba[a]["impact_value"]) for a in ACTIONS],
-            "What the figure is": [ACTION_FIGURE[a] for a in ACTIONS],
+            "Action": [f"{ACTION_ICON[a]} {a}" for a in shown],
+            "Items": [ba[a]["items"] for a in shown],
+            "Money involved": [money(ba[a]["impact_value"]) for a in shown],
+            "What the figure is": [ACTION_FIGURE[a] for a in shown],
         })
         st.dataframe(plan, hide_index=True, width="stretch", column_config={
             "Action": st.column_config.TextColumn(
                 help=" · ".join(f"{a}: {h}" for a, h in ACTION_HELP.items())),
             "Items": st.column_config.NumberColumn(width="small"),
         })
+
+
+def _count_first(d: pd.DataFrame) -> None:
+    with st.container(border=True):
+        section("Count these first", "Your best sellers, by sales in the last 90 days. Check "
+                                     "each one's stock against the 'keep at least' level.")
+        top = d[d["action"] == "Check stock"].sort_values("revenue_window",
+                                                          ascending=False).head(10)
+        st.dataframe(pd.DataFrame({
+            "Product": top["product_name"].astype(str),
+            "Sales, 90 days": [inr(v) for v in top["revenue_window"]],
+            "Keep at least": [f"{v:,.0f} units" for v in np.ceil(top["reorder_point"])],
+            "If fewer, order up to": [f"{v:,.0f} units" for v in np.ceil(top["order_up_to"])],
+            "Class": top["abc"] + top["xyz"],
+        }), hide_index=True, width="stretch")
 
 
 def _do_first(d: pd.DataFrame) -> None:
@@ -168,12 +215,13 @@ def render() -> None:
     d: pd.DataFrame = result.outputs["decided"]
     rep = result.report
 
-    _kpis(rep)
+    known = rep.get("stock_known", True)
+    _kpis(rep) if known else _no_stock_kpis(d, rep)
     left, right = st.columns([1, 1.05])
     with left:
-        _money_where(rep)
+        _money_where(rep, d)
     with right:
         _action_plan(rep)
-    _do_first(d)
+    _do_first(d) if known else _count_first(d)
     _analysis(d, rep)
     _downloads(result, rep)
